@@ -27,6 +27,8 @@ export const MAP_FEATURE_ART = {
   waypoint: '/assets/tiles/map-waypoint.jpg',
   landmark: '/assets/tiles/map-landmark.jpg',
   resource: '/assets/tiles/map-resource.jpg',
+  settlementShrouded: '/assets/tiles/settlement-shrouded.jpg',
+  settlementRadiant: '/assets/tiles/tile-town.jpg',
 };
 
 export const TILE_ART: Record<string, string> = {
@@ -61,7 +63,7 @@ export const MONSTER_ART: Record<string, string> = {
 
 export function getItemImage(item: Item): string {
   if (item.slot === 'armor') return '/assets/item-armor.jpg';
-  if (item.slot === 'accessory') return '/assets/item-accessory.jpg';
+  if (item.slot === 'ring' || item.slot === 'necklace') return '/assets/item-accessory.jpg';
 
   const lower = item.name.toLowerCase();
   if (lower.includes('staff') || lower.includes('arcanist') || lower.includes('pyromancer') || lower.includes('tidecaller')) {

@@ -4,6 +4,7 @@ import {
   computeCardCollectionBonus,
   rollMonsterCardDrop,
 } from '../data/cardData';
+import { computeSettlementBonuses } from '../data/settlementData';
 import {
   ActiveQuest,
   ClassId,
@@ -97,15 +98,50 @@ export function getEnhancedValue(base: number, enhanceLevel: number): number {
 
 export function computeDerivedStats(player: PlayerState): DerivedStats {
   const cls = CLASSES[player.classId];
-  const eq = [player.equipment.weapon, player.equipment.armor, player.equipment.accessory].filter(
-    Boolean
-  ) as Item[];
+  const eq = [
+    player.equipment.weapon,
+    player.equipment.armor,
+    player.equipment.ring,
+    player.equipment.necklace,
+  ].filter(Boolean) as Item[];
+
+  // Aggregate fixed + random stats from accessories & imbued elemental stone
+  const effStats = {
+    str: player.stats.str,
+    int: player.stats.int,
+    agi: player.stats.agi,
+    vit: player.stats.vit,
+    dex: player.stats.dex ?? 5,
+    luk: player.stats.luk ?? 5,
+  };
+  let stoneAtk = 0;
+  for (const it of eq) {
+    if (it.fixedStats) {
+      for (const [k, v] of Object.entries(it.fixedStats)) {
+        effStats[k as keyof typeof effStats] += v ?? 0;
+      }
+    }
+    if (it.randomStats) {
+      for (const [k, v] of Object.entries(it.randomStats)) {
+        effStats[k as keyof typeof effStats] += v ?? 0;
+      }
+    }
+    if (it.slot === 'weapon' && it.imbuedStone && it.imbuedStone.usesLeft > 0) {
+      stoneAtk += it.imbuedStone.atkBonus;
+      for (const [k, v] of Object.entries(it.imbuedStone.bonusStats)) {
+        effStats[k as keyof typeof effStats] += v ?? 0;
+      }
+    }
+  }
 
   // Runesmith Latent Power: +25% Gear Stat Scaling
+  // Enhancement increases ATK/DEF only (not random stats)
   const gearMult = player.classId === 'runesmith' ? 1.25 : 1.0;
-  const eqAtk = Math.round(eq.reduce((s, it) => s + getEnhancedValue(it.atkBonus, it.enhanceLevel), 0) * gearMult);
+  const eqAtk = Math.round(
+    (eq.reduce((s, it) => s + getEnhancedValue(it.atkBonus, it.enhanceLevel), 0) + stoneAtk) * gearMult
+  );
   const eqDef = Math.round(eq.reduce((s, it) => s + getEnhancedValue(it.defBonus, it.enhanceLevel), 0) * gearMult);
-  const eqHp = Math.round(eq.reduce((s, it) => s + getEnhancedValue(it.hpBonus, it.enhanceLevel), 0) * gearMult);
+  const eqHp = Math.round(eq.reduce((s, it) => s + it.hpBonus, 0) * gearMult);
   const eqCrit = eq.reduce((s, it) => s + it.critBonus, 0);
 
   const primaryAtkStat =
@@ -114,41 +150,55 @@ export function computeDerivedStats(player: PlayerState): DerivedStats {
     player.classId === 'tidecaller' ||
     player.classId === 'druid' ||
     player.classId === 'chronomancer'
-      ? player.stats.int * 2.1 + player.stats.str * 0.4
+      ? effStats.int * 2.1 + effStats.dex * 0.5 + effStats.str * 0.3
       : player.classId === 'pathfinder' ||
         player.classId === 'shadowblade' ||
         player.classId === 'valkyrie'
-      ? player.stats.agi * 1.9 + player.stats.str * 0.7
+      ? effStats.agi * 1.8 + effStats.dex * 0.9 + effStats.str * 0.5
       : player.classId === 'runesmith' || player.classId === 'alchemist'
-      ? player.stats.str * 1.3 + player.stats.int * 1.3
+      ? effStats.str * 1.2 + effStats.int * 1.2 + effStats.dex * 0.5
       : player.classId === 'monk'
-      ? player.stats.str * 1.35 + player.stats.agi * 1.25
-      : player.stats.str * 2.0 + player.stats.vit * 0.4;
+      ? effStats.str * 1.3 + effStats.agi * 1.2 + effStats.dex * 0.4
+      : effStats.str * 1.9 + effStats.dex * 0.5 + effStats.vit * 0.3;
 
   const cardBonus = computeCardCollectionBonus(player.cards ?? {});
   const social = computeSocialBonuses(player);
-  const socialMult = 1 + social.atkDefPct / 100;
+  const townBonus = computeSettlementBonuses(player.liberatedSettlements?.[player.currentZone] ?? []);
+  const atkMult = 1 + (social.atkDefPct + townBonus.atkPct) / 100;
+  const defMult = 1 + (social.atkDefPct + townBonus.defPct) / 100;
 
-  const atk = Math.round((8 + player.level * 2.5 + primaryAtkStat + eqAtk + cardBonus.atk) * socialMult);
-  // Vanguard: +15% DEF, Monk: +8% DEF + Party/Guild Social Buff
-  const baseDef = 3 + player.level * 1.2 + player.stats.vit * 0.9 + eqDef + cardBonus.def;
+  const atk = Math.round((8 + player.level * 2.5 + primaryAtkStat + eqAtk + cardBonus.atk) * atkMult);
+  // Vanguard: +15% DEF, Monk: +8% DEF + Party/Guild/Town Buffs
+  const baseDef = 3 + player.level * 1.2 + effStats.vit * 0.9 + eqDef + cardBonus.def;
   const def = Math.round(
     (player.classId === 'vanguard'
       ? baseDef * 1.15
       : player.classId === 'monk'
       ? baseDef * 1.08
-      : baseDef) * socialMult
+      : baseDef) * defMult
   );
-  // Druid Latent Power: +15% Max HP
-  const baseMaxHp = cls.baseHp + (player.level - 1) * 18 + player.stats.vit * 9 + eqHp + cardBonus.hp;
+  // Druid Latent Power: +15% Max HP + Liberated Town Blessings
+  const baseMaxHp = cls.baseHp + (player.level - 1) * 18 + effStats.vit * 9 + eqHp + cardBonus.hp + townBonus.hp;
   const maxHp = Math.round(player.classId === 'druid' ? baseMaxHp * 1.15 : baseMaxHp);
   // Arcanist Latent Power: +20% Max MP
-  const baseMaxMp = cls.baseMp + (player.level - 1) * 8 + player.stats.int * 5;
+  const baseMaxMp = cls.baseMp + (player.level - 1) * 8 + effStats.int * 5;
   const maxMp = Math.round(player.classId === 'arcanist' ? baseMaxMp * 1.2 : baseMaxMp);
-  // Pathfinder: +12% Crit, Valkyrie: +10% Crit
+  // Pathfinder: +12% Crit, Valkyrie: +10% Crit + DEX/LUK + Liberated Town Blessings
   const critBonusPassive =
     player.classId === 'pathfinder' ? 12 : player.classId === 'valkyrie' ? 10 : 0;
-  const critChance = Math.min(78, Math.round(6 + player.stats.agi * 0.9 + eqCrit + cardBonus.crit + critBonusPassive));
+  const critChance = Math.min(
+    78,
+    Math.round(
+      6 +
+        effStats.agi * 0.6 +
+        effStats.dex * 0.35 +
+        effStats.luk * 0.55 +
+        eqCrit +
+        cardBonus.crit +
+        townBonus.crit +
+        critBonusPassive
+    )
+  );
 
   return { atk, def, maxHp, maxMp, critChance };
 }
@@ -159,11 +209,14 @@ export function createInitialPlayer(name: string, classId: ClassId): PlayerState
   starterWeapon.name = `Novice ${cls.name} Arm`;
 
   const base: PlayerState = {
-    name: name.trim() || 'AetherWalker',
+    name: name.trim() || 'Aeneas',
     classId,
     level: 1,
     exp: 0,
     expToNext: expForLevel(1),
+    jobLevel: 1,
+    jobExp: 0,
+    jobExpToNext: 180,
     gold: 100,
     hp: cls.baseHp,
     maxHp: cls.baseHp,
@@ -177,17 +230,34 @@ export function createInitialPlayer(name: string, classId: ClassId): PlayerState
     equipment: {
       weapon: starterWeapon,
       armor: null,
-      accessory: null,
+      ring: null,
+      necklace: null,
     },
     inventory: [],
+    elementalStones: [],
+    storageCapacity: 100,
+    storageSlots: Array.from({ length: 100 }, () => null),
+    storageExpansions: 0,
+    marketListings: [],
+    marketSaleHistory: {},
+    mailbox: [],
     potions: {
       hp: 5,
       mp: 3,
     },
-    materials: {},
+    materials: {
+      stat_reset_scroll: 1,
+      enhance_core: 2,
+    },
     quests: [
       {
         questId: 'q_main_1',
+        progress: 0,
+        completed: false,
+        turnedIn: false,
+      },
+      {
+        questId: 'q_liberate_plains',
         progress: 0,
         completed: false,
         turnedIn: false,
@@ -204,6 +274,8 @@ export function createInitialPlayer(name: string, classId: ClassId): PlayerState
     highestUnlockedZone: 1,
     clearedZones: [],
     zoneBossSeals: {},
+    liberatedSettlements: {},
+    settlementDailyUsed: {},
     stamina: 120,
     maxStamina: 120,
     lastStaminaTick: Date.now(),
@@ -232,6 +304,9 @@ export function applyExpAndLevelUp(player: PlayerState, gainExp: number): {
   leveledUp: boolean;
 } {
   let { level, exp, expToNext, statPoints } = player;
+  let jobLevel = player.jobLevel ?? 1;
+  let jobExp = (player.jobExp ?? 0) + Math.round(gainExp * 0.75);
+  let jobExpToNext = player.jobExpToNext ?? Math.round(180 * Math.pow(jobLevel, 1.85));
   let skillPoints = player.skillPoints ?? 2;
   exp += gainExp;
   let leveledUp = false;
@@ -240,9 +315,15 @@ export function applyExpAndLevelUp(player: PlayerState, gainExp: number): {
     exp -= expToNext;
     level += 1;
     statPoints += 4;
-    skillPoints += 1;
     expToNext = expForLevel(level);
     leveledUp = true;
+  }
+
+  while (jobExp >= jobExpToNext) {
+    jobExp -= jobExpToNext;
+    jobLevel += 1;
+    skillPoints += 1;
+    jobExpToNext = Math.round(180 * Math.pow(jobLevel, 1.85));
   }
 
   const nextPlayer: PlayerState = {
@@ -250,6 +331,9 @@ export function applyExpAndLevelUp(player: PlayerState, gainExp: number): {
     level,
     exp,
     expToNext,
+    jobLevel,
+    jobExp,
+    jobExpToNext,
     statPoints,
     skillPoints,
   };
@@ -267,7 +351,7 @@ export function applyExpAndLevelUp(player: PlayerState, gainExp: number): {
 
 export function advanceQuestProgress(
   quests: ActiveQuest[],
-  type: 'kill' | 'gather' | 'boss',
+  type: 'kill' | 'gather' | 'boss' | 'liberate',
   targetId: string
 ): ActiveQuest[] {
   return quests.map((aq) => {
@@ -275,7 +359,8 @@ export function advanceQuestProgress(
     const def = QUESTS.find((q) => q.id === aq.questId);
     if (!def) return aq;
     const typeMatch = def.type === type || (type === 'kill' && def.type === 'boss');
-    if (typeMatch && def.targetId === targetId) {
+    const targetMatch = def.targetId === targetId || (type === 'liberate' && def.targetId === 'any');
+    if (typeMatch && targetMatch) {
       const nextProgress = Math.min(def.targetCount, aq.progress + 1);
       return {
         ...aq,
@@ -287,7 +372,12 @@ export function advanceQuestProgress(
   });
 }
 
-export function startCombatState(tileKey: string, monster: MonsterTemplate, player?: PlayerState): CombatState {
+export function startCombatState(
+  tileKey: string,
+  monster: MonsterTemplate,
+  player?: PlayerState,
+  liberationSettlementId?: string
+): CombatState {
   // Vanguard Latent Power: starts battle with +15% Max HP Solar Shield
   const startShield =
     player?.classId === 'vanguard' ? Math.round(computeDerivedStats(player).maxHp * 0.15) : 0;
@@ -312,201 +402,36 @@ export function startCombatState(tileKey: string, monster: MonsterTemplate, play
     autoBattle: false,
     log: initLog,
     outcome: 'ongoing',
+    liberationSettlementId,
   };
 }
 
-export function resolveCombatTurn(
-  player: PlayerState,
-  combat: CombatState,
-  action: { type: 'attack' } | { type: 'skill'; skill: Skill } | { type: 'potion'; kind: 'hp' | 'mp' }
-): { nextPlayer: PlayerState; nextCombat: CombatState } {
-  const derived = computeDerivedStats(player);
-  let pHp = player.hp;
-  let pMp = player.mp;
-  let potions = { ...player.potions };
-  let mHp = combat.monsterHp;
-  let shield = combat.playerShield;
-  const log = [...combat.log];
-  const nextCooldowns: Record<string, number> = {};
-  for (const [k, v] of Object.entries(combat.skillCooldowns)) {
-    if (v > 1) nextCooldowns[k] = v - 1;
-  }
-
-  // Player action
-  if (action.type === 'potion') {
-    if (action.kind === 'hp' && potions.hp > 0) {
-      const heal = Math.round(derived.maxHp * 0.48);
-      pHp = Math.min(derived.maxHp, pHp + heal);
-      potions.hp -= 1;
-      log.push(`🧪 ดื่มยาฟื้นฟู HP +${heal}`);
-    } else if (action.kind === 'mp' && potions.mp > 0) {
-      const restore = Math.round(derived.maxMp * 0.55);
-      pMp = Math.min(derived.maxMp, pMp + restore);
-      potions.mp -= 1;
-      log.push(`💧 ดื่มยาฟื้นฟู MP +${restore}`);
-    } else {
-      log.push(`⚠️ น้ำยาหมดแล้ว!`);
-    }
-  } else {
-    let mult = 1.0;
-    let extraCrit = 0;
-    let label = 'โจมตีปกติ';
-
-    if (action.type === 'skill') {
-      const sk = action.skill;
-      if (pMp >= sk.mpCost && !combat.skillCooldowns[sk.id]) {
-        pMp -= sk.mpCost;
-        nextCooldowns[sk.id] = sk.cooldown;
-        mult = sk.multiplier;
-        label = sk.nameTh;
-        if (sk.effect === 'crit') extraCrit = 32;
-        if (sk.effect === 'shield') {
-          const shieldAmt = Math.round(derived.maxHp * 0.22);
-          shield += shieldAmt;
-          log.push(`🛡️ ${sk.nameTh} สร้างเกราะดูดซับ +${shieldAmt}`);
-        }
-        if (sk.effect === 'heal') {
-          const healAmt = Math.round(derived.maxHp * 0.38);
-          pHp = Math.min(derived.maxHp, pHp + healAmt);
-          log.push(`✨ ${sk.nameTh} ฟื้นฟู HP +${healAmt}`);
-        }
-      } else {
-        label = 'โจมตีปกติ (MP ไม่พอ/ติดคูลดาวน์)';
-      }
-    }
-
-    const variance = 0.9 + Math.random() * 0.22;
-    const isCrit = Math.random() * 100 < derived.critChance + extraCrit;
-    const rawDmg = derived.atk * mult * variance * (isCrit ? 1.65 : 1.0);
-    const dmg = Math.max(4, Math.round(rawDmg - combat.monster.def * 0.45));
-    mHp = Math.max(0, mHp - dmg);
-    log.push(
-      `${isCrit ? '💥 คริติคอล! ' : '⚔️ '}ใช้ ${label} ทำดาเมจ ${dmg} ใส่ ${combat.monster.nameTh}`
-    );
-  }
-
-  // Check victory
-  if (mHp <= 0) {
-    const dropChance = combat.monster.isBoss ? 1.0 : 0.48;
-    const droppedItem =
-      Math.random() < dropChance
-        ? generateItem(
-            combat.monster.level,
-            combat.monster.isWorldBoss ? 'legendary' : combat.monster.isBoss ? 'epic' : undefined
-          )
-        : undefined;
-
-    let updatedPlayer: PlayerState = {
-      ...player,
-      hp: pHp,
-      mp: Math.min(derived.maxMp, pMp + Math.round(derived.maxMp * 0.12)),
-      potions,
-      gold: player.gold + combat.monster.goldReward,
-      killsTotal: player.killsTotal + 1,
-      inventory: droppedItem ? [droppedItem, ...player.inventory] : player.inventory,
-      quests: advanceQuestProgress(
-        player.quests,
-        combat.monster.isBoss ? 'boss' : 'kill',
-        combat.monster.id
-      ),
-    };
-
-    const { nextPlayer, leveledUp } = applyExpAndLevelUp(updatedPlayer, combat.monster.expReward);
-    log.push(
-      `🏆 ชนะ ${combat.monster.nameTh}! ได้รับ +${combat.monster.expReward} EXP, +${combat.monster.goldReward} Gold`
-    );
-    if (droppedItem) {
-      log.push(`🎁 ดรอปไอเทม: [${droppedItem.rarity.toUpperCase()}] ${droppedItem.name}`);
-    }
-    if (leveledUp) {
-      log.push(`🌟 LEVEL UP! เลื่อนเป็น Lv.${nextPlayer.level} (+4 แต้มสเตตัส, ฟื้นฟูเต็มหลอด)`);
-    }
-
-    return {
-      nextPlayer,
-      nextCombat: {
-        ...combat,
-        monsterHp: 0,
-        playerShield: shield,
-        skillCooldowns: nextCooldowns,
-        outcome: 'victory',
-        log: log.slice(-14),
-        rewards: {
-          exp: combat.monster.expReward,
-          gold: combat.monster.goldReward,
-          item: droppedItem,
-          leveledUp,
-        },
-      },
-    };
-  }
-
-  // Monster turn
-  const mVariance = 0.88 + Math.random() * 0.24;
-  let mDmg = Math.max(2, Math.round(combat.monster.atk * mVariance - derived.def * 0.55));
-  if (shield > 0) {
-    const absorbed = Math.min(shield, mDmg);
-    shield -= absorbed;
-    mDmg -= absorbed;
-    if (absorbed > 0) {
-      log.push(`🛡️ เกราะป้องกันดูดซับดาเมจไป ${absorbed}`);
-    }
-  }
-  pHp = Math.max(0, pHp - mDmg);
-  log.push(`🩸 ${combat.monster.nameTh} โจมตีสวนกลับ ทำดาเมจ ${mDmg}`);
-
-  // Check defeat
-  if (pHp <= 0) {
-    const recoveredHp = Math.round(derived.maxHp * 0.6);
-    const recoveredMp = Math.round(derived.maxMp * 0.6);
-    log.push(`💀 คุณพ่ายแพ้! ถูกส่งตัวกลับเมือง Solhaven Sanctuary`);
-    return {
-      nextPlayer: {
-        ...player,
-        hp: recoveredHp,
-        mp: recoveredMp,
-        potions,
-        pos: { q: 0, r: 0 },
-      },
-      nextCombat: {
-        ...combat,
-        monsterHp: mHp,
-        playerShield: 0,
-        skillCooldowns: nextCooldowns,
-        outcome: 'defeat',
-        log: log.slice(-14),
-      },
-    };
-  }
-
-  return {
-    nextPlayer: {
-      ...player,
-      hp: pHp,
-      mp: Math.min(derived.maxMp, pMp + 4),
-      potions,
-    },
-    nextCombat: {
-      ...combat,
-      monsterHp: mHp,
-      turn: combat.turn + 1,
-      playerShield: shield,
-      skillCooldowns: nextCooldowns,
-      log: log.slice(-14),
-    },
-  };
-}
+export const MAX_ENHANCE_LEVEL = 5;
 
 export function enhanceCost(item: Item): number {
-  return Math.round((35 + item.levelReq * 18) * Math.pow(1.45, item.enhanceLevel));
+  return Math.round((40 + item.levelReq * 15) * Math.pow(1.4, item.enhanceLevel));
+}
+
+export function enhanceMaterialCost(enhanceLevel: number): number {
+  return Math.min(5, Math.max(1, enhanceLevel + 1));
 }
 
 export function enhanceSuccessRate(enhanceLevel: number): number {
-  if (enhanceLevel < 3) return 100;
-  if (enhanceLevel < 5) return 85;
-  if (enhanceLevel < 7) return 70;
-  if (enhanceLevel < 9) return 55;
+  if (enhanceLevel === 0) return 95;
+  if (enhanceLevel === 1) return 85;
+  if (enhanceLevel === 2) return 70;
+  if (enhanceLevel === 3) return 55;
   return 40;
+}
+
+export function storageExpandCost(expansions: number): number {
+  return Math.round(250 * Math.pow(1.6, expansions));
+}
+
+export function computeReferencePrice(baseValue: number, history?: number[]): number {
+  if (!history || history.length === 0) return baseValue;
+  const avgHistory = history.reduce((s, v) => s + v, 0) / history.length;
+  return Math.round(baseValue * 0.4 + avgHistory * 0.6);
 }
 
 export interface PlayerTurnResult {
@@ -561,6 +486,8 @@ export function resolvePlayerPhase(
 
   const passiveScale = 1 + (getPassiveRank(player) - 1) * 0.25;
   const cardBonus = computeCardCollectionBonus(player.cards ?? {});
+  const townBonus = computeSettlementBonuses(player.liberatedSettlements?.[player.currentZone] ?? []);
+  let nextEquipment = player.equipment;
 
   if (action.type === 'potion') {
     vfxType = 'heal';
@@ -612,6 +539,12 @@ export function resolvePlayerPhase(
     }
 
     const variance = 0.9 + Math.random() * 0.22;
+    const activeStone = player.equipment.weapon?.imbuedStone;
+    const stoneActive = Boolean(activeStone && activeStone.usesLeft > 0);
+    if (stoneActive && activeStone?.element === 'wind') {
+      extraCrit += 12;
+      log.push(`[ELEMENT] Wind Stone gale surged (+12% Crit)`);
+    }
     isCrit = Math.random() * 100 < derived.critChance + extraCrit;
     // Pathfinder Latent Power: +20% stronger Critical Hits (scaled by Passive Rank)
     const critMult = isCrit ? (player.classId === 'pathfinder' ? 1.65 + 0.2 * passiveScale : 1.65) : 1.0;
@@ -622,7 +555,7 @@ export function resolvePlayerPhase(
         : action.type === 'skill' && player.classId === 'arcanist'
         ? 0.15 * passiveScale
         : 0;
-    const setSkillBonus = action.type === 'skill' ? cardBonus.skillDmgPct / 100 : 0;
+    const setSkillBonus = action.type === 'skill' ? (cardBonus.skillDmgPct + townBonus.skillDmgPct) / 100 : 0;
     const skillPassiveMult = 1 + baseSkillBonus + setSkillBonus;
     // Storm Champion (shadowblade): +30% DMG vs enemies <= 50% HP
     const executeMult =
@@ -647,6 +580,42 @@ export function resolvePlayerPhase(
       const palm = Math.max(4, Math.round(derived.atk * 0.55));
       damageDealt += palm;
       log.push(`[PASSIVE] Golden Palm Flow triggered (+${palm} bonus DMG)!`);
+    }
+
+    // GDD Section 1 & 2: Elemental Stone combat reactions & durability decrement
+    if (stoneActive && activeStone && player.equipment.weapon) {
+      if (activeStone.element === 'fire') {
+        const fireExtra = Math.max(3, Math.round(damageDealt * 0.12));
+        damageDealt += fireExtra;
+        log.push(`[ELEMENT] Fire Stone ignited (+${fireExtra} Flame DMG)`);
+      } else if (activeStone.element === 'water') {
+        const waterHeal = Math.max(4, Math.round(derived.maxHp * 0.06));
+        pHp = Math.min(derived.maxHp, pHp + waterHeal);
+        healAmount += waterHeal;
+        log.push(`[ELEMENT] Water Stone pulse restored +${waterHeal} HP`);
+      } else if (activeStone.element === 'earth') {
+        const earthShield = Math.max(5, Math.round(derived.maxHp * 0.08));
+        shield += earthShield;
+        shieldAmount += earthShield;
+        log.push(`[ELEMENT] Earth Stone fortified (+${earthShield} Shield)`);
+      }
+
+      const nextUses = activeStone.usesLeft - 1;
+      if (nextUses <= 0) {
+        log.push(`[ELEMENT] ${activeStone.name} depleted and shattered!`);
+        nextEquipment = {
+          ...player.equipment,
+          weapon: { ...player.equipment.weapon, imbuedStone: null },
+        };
+      } else {
+        nextEquipment = {
+          ...player.equipment,
+          weapon: {
+            ...player.equipment.weapon,
+            imbuedStone: { ...activeStone, usesLeft: nextUses },
+          },
+        };
+      }
     }
 
     let hpDmg = damageDealt;
@@ -692,6 +661,8 @@ export function resolvePlayerPhase(
       ? addCardToCollection(player.cards ?? {}, droppedCard.id)
       : null;
     const ticketGain = combat.monster.isWorldBoss ? 3 : combat.monster.isBoss ? 1 : 0;
+    // GDD Section 3: Enhancement materials drop from Bosses & Dungeons ONLY
+    const enhanceCoresGain = combat.monster.isWorldBoss ? 3 : combat.monster.isBoss ? 2 : 0;
 
     const social = computeSocialBonuses(player);
     // Runesmith: +20% Gold, Rune Warden (alchemist): +30% Gold + Card Sets + Guild Gold%
@@ -702,12 +673,12 @@ export function resolvePlayerPhase(
         ? 0.2 * passiveScale
         : 0;
     const goldEarned = Math.round(
-      combat.monster.goldReward * (1 + classGoldBonus + (cardBonus.goldPct + social.goldPct) / 100)
+      combat.monster.goldReward * (1 + classGoldBonus + (cardBonus.goldPct + social.goldPct + townBonus.goldPct) / 100)
     );
-    // Starlight Sage (chronomancer): +25% Bonus EXP + Card Sets + RO Party/Guild EXP%
+    // Starlight Sage (chronomancer): +25% Bonus EXP + Card Sets + Party/Guild + Liberated Town EXP%
     const classExpBonus = player.classId === 'chronomancer' ? 0.25 * passiveScale : 0;
     const expEarned = Math.round(
-      combat.monster.expReward * (1 + classExpBonus + (cardBonus.expPct + social.expPct) / 100)
+      combat.monster.expReward * (1 + classExpBonus + (cardBonus.expPct + social.expPct + townBonus.expPct) / 100)
     );
 
     const updatedPlayer: PlayerState = {
@@ -715,9 +686,17 @@ export function resolvePlayerPhase(
       hp: pHp,
       mp: Math.min(derived.maxMp, pMp + Math.round(derived.maxMp * 0.12)),
       potions,
+      equipment: nextEquipment,
       gold: player.gold + goldEarned,
       killsTotal: player.killsTotal + 1,
       inventory: droppedItem ? [droppedItem, ...player.inventory] : player.inventory,
+      materials:
+        enhanceCoresGain > 0
+          ? {
+              ...player.materials,
+              enhance_core: (player.materials['enhance_core'] ?? 0) + enhanceCoresGain,
+            }
+          : player.materials,
       cards: cardUpdate ? cardUpdate.nextCards : player.cards ?? {},
       gachaTickets: (player.gachaTickets ?? 0) + ticketGain,
       quests: advanceQuestProgress(
@@ -731,6 +710,9 @@ export function resolvePlayerPhase(
     log.push(
       `[VICTORY] Defeated ${combat.monster.name}! Earned +${expEarned} EXP, +${goldEarned} Gold`
     );
+    if (enhanceCoresGain > 0) {
+      log.push(`[LOOT] +${enhanceCoresGain} Enhancement Core (หินตีบวก)`);
+    }
     if (droppedItem) {
       log.push(`[LOOT] [${droppedItem.rarity.toUpperCase()}] ${droppedItem.name}`);
     }
@@ -753,11 +735,12 @@ export function resolvePlayerPhase(
         outcome: 'victory',
         log: log.slice(-14),
         rewards: {
-          exp: combat.monster.expReward,
-          gold: combat.monster.goldReward,
+          exp: expEarned,
+          gold: goldEarned,
           item: droppedItem,
           card: droppedCard,
           cardIsNew: cardUpdate?.isNew,
+          enhanceCores: enhanceCoresGain,
           leveledUp,
         },
       },
@@ -776,6 +759,7 @@ export function resolvePlayerPhase(
       hp: pHp,
       mp: pMp,
       potions,
+      equipment: nextEquipment,
     },
     nextCombat: {
       ...combat,
@@ -879,14 +863,17 @@ export function resolveMonsterPhase(player: PlayerState, combat: CombatState): M
   }
 
   if (pHp <= 0) {
-    const recoveredHp = Math.round(derived.maxHp * 0.6);
-    const recoveredMp = Math.round(derived.maxMp * 0.6);
-    log.push(`[DEFEAT] Returned to Solhaven Sanctuary.`);
+    // GDD Section 6: Lose 1% EXP of current level (no de-level, min 0), no gold/item loss,
+    // instant auto-respawn at map spawn with 100% HP/MP and no invulnerability window.
+    const expLoss = Math.floor(player.expToNext * 0.01);
+    const nextExp = Math.max(0, player.exp - expLoss);
+    log.push(`[DEFEAT] Lost ${expLoss} EXP (1%). Respawned at Solhaven Sanctuary with 100% HP/MP.`);
     return {
       nextPlayer: {
         ...player,
-        hp: recoveredHp,
-        mp: recoveredMp,
+        exp: nextExp,
+        hp: derived.maxHp,
+        mp: derived.maxMp,
         pos: { q: 0, r: 0 },
       },
       nextCombat: {

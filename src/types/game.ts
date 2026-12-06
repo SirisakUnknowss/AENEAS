@@ -3,6 +3,7 @@ export type BiomeType = 'town' | 'plains' | 'forest' | 'tundra' | 'coast' | 'des
 export type HexFeature =
   | 'none'
   | 'town'
+  | 'settlement'
   | 'monster'
   | 'resource'
   | 'dungeon'
@@ -69,7 +70,52 @@ export interface OwnedCard {
   stars: number; // 1..5
 }
 
-export type EquipSlot = 'weapon' | 'armor' | 'accessory';
+export type EquipSlot = 'weapon' | 'armor' | 'ring' | 'necklace';
+
+export type StoneElement = 'fire' | 'water' | 'wind' | 'earth';
+export type StoneRarity = 'common' | 'rare' | 'epic' | 'legendary';
+
+export interface ElementalStone {
+  id: string;
+  element: StoneElement;
+  rarity: StoneRarity;
+  name: string;
+  usesLeft: number;
+  maxUses: number;
+  atkBonus: number;
+  bonusStats: Partial<Stats>;
+  value: number;
+}
+
+export interface StorageEntry {
+  id: string;
+  kind: 'item' | 'stone' | 'material';
+  item?: Item;
+  stone?: ElementalStone;
+  materialId?: string;
+  qty?: number; // max 99 for general items; 1 for equipment & stones
+}
+
+export interface PlayerMarketListing {
+  id: string;
+  kind: 'item' | 'stone';
+  item?: Item;
+  stone?: ElementalStone;
+  price: number;
+  referencePrice: number;
+  listedAt: number;
+}
+
+export interface MailMessage {
+  id: string;
+  title: string;
+  body: string;
+  gold?: number;
+  item?: Item;
+  stone?: ElementalStone;
+  createdAt: number;
+  claimed: boolean;
+}
 
 export interface AxialCoord {
   q: number;
@@ -81,6 +127,8 @@ export interface Stats {
   int: number;
   agi: number;
   vit: number;
+  dex: number;
+  luk: number;
 }
 
 export interface Skill {
@@ -128,6 +176,10 @@ export interface Item {
   defBonus: number;
   hpBonus: number;
   critBonus: number;
+  fixedStats?: Partial<Stats>;
+  randomStats?: Partial<Stats>;
+  imbuedStone?: ElementalStone | null;
+  classReq?: ClassId;
   value: number;
   icon: string;
 }
@@ -177,6 +229,7 @@ export interface HexTile {
   name?: string;
   monsterId?: string;
   resourceId?: string;
+  settlementId?: string;
   discovered: boolean;
   visited?: boolean;
   waypointUnlocked?: boolean;
@@ -185,7 +238,7 @@ export interface HexTile {
   respawnAt?: number;
 }
 
-export type QuestType = 'kill' | 'gather' | 'explore' | 'boss';
+export type QuestType = 'kill' | 'gather' | 'explore' | 'boss' | 'liberate';
 
 export interface QuestDefinition {
   id: string;
@@ -216,6 +269,9 @@ export interface PlayerState {
   level: number;
   exp: number;
   expToNext: number;
+  jobLevel?: number;
+  jobExp?: number;
+  jobExpToNext?: number;
   gold: number;
   hp: number;
   maxHp: number;
@@ -228,6 +284,13 @@ export interface PlayerState {
   pos: AxialCoord;
   equipment: Record<EquipSlot, Item | null>;
   inventory: Item[];
+  elementalStones?: ElementalStone[];
+  storageCapacity?: number;
+  storageSlots?: Array<StorageEntry | null>;
+  storageExpansions?: number;
+  marketListings?: PlayerMarketListing[];
+  marketSaleHistory?: Record<string, number[]>;
+  mailbox?: MailMessage[];
   potions: {
     hp: number;
     mp: number;
@@ -239,6 +302,8 @@ export interface PlayerState {
   highestUnlockedZone: number;
   clearedZones: number[];
   zoneBossSeals: Record<number, string[]>;
+  liberatedSettlements?: Record<number, string[]>;
+  settlementDailyUsed?: Record<string, string>;
   stamina: number;
   maxStamina: number;
   lastStaminaTick: number;
@@ -297,12 +362,15 @@ export interface CombatState {
   autoBattle: boolean;
   log: string[];
   outcome: 'ongoing' | 'victory' | 'defeat';
+  liberationSettlementId?: string;
   rewards?: {
     exp: number;
     gold: number;
     item?: Item;
     card?: GachaCard;
     cardIsNew?: boolean;
+    enhanceCores?: number;
     leveledUp?: boolean;
+    liberatedTownName?: string;
   };
 }

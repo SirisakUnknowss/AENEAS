@@ -1,3 +1,4 @@
+import { ANCIENT_SETTLEMENTS } from '../data/settlementData';
 import { getZoneMeta } from '../data/worldData';
 import { AxialCoord, BiomeType, HexFeature, HexTile } from '../types/game';
 
@@ -141,6 +142,12 @@ export function generateWorldMap(zoneTier = 1): Record<string, HexTile> {
     },
   };
 
+  // 12 Ancient Towns & Settlements across all 6 Regions (Shrouded in Dusk -> Liberated & Prosperous)
+  const settlementsByKey: Record<string, (typeof ANCIENT_SETTLEMENTS)[number]> = {};
+  for (const s of ANCIENT_SETTLEMENTS) {
+    settlementsByKey[hexKey(s.coord.q, s.coord.r)] = s;
+  }
+
   const worldBossKey = hexKey(0, 8);
 
   for (let q = -MAP_RADIUS; q <= MAP_RADIUS; q++) {
@@ -170,12 +177,14 @@ export function generateWorldMap(zoneTier = 1): Record<string, HexTile> {
 
       if (waypointCoords[key]) biome = waypointCoords[key].biome;
       if (landmarks[key]) biome = landmarks[key].biome;
+      if (settlementsByKey[key]) biome = settlementsByKey[key].biome;
       if (dungeons[key]) biome = dungeons[key].biome;
       if (key === worldBossKey) biome = 'volcano';
 
       let feature: HexFeature = 'none';
       let monsterId: string | undefined;
       let resourceId: string | undefined;
+      let settlementId: string | undefined;
       let name: string | undefined;
       let landmarkLore: string | undefined;
       let level = 1 + levelOffset;
@@ -184,6 +193,13 @@ export function generateWorldMap(zoneTier = 1): Record<string, HexTile> {
         feature = 'town';
         name = tier === 1 ? 'Solhaven Sanctuary' : `Solhaven Outpost (Z${tier})`;
         level = 1 + levelOffset;
+      } else if (settlementsByKey[key]) {
+        const st = settlementsByKey[key];
+        feature = 'settlement';
+        settlementId = st.id;
+        name = st.name;
+        monsterId = st.guardianMonsterId;
+        level = st.level + levelOffset;
       } else if (waypointCoords[key]) {
         feature = 'waypoint';
         name = waypointCoords[key].name;
@@ -298,6 +314,7 @@ export function generateWorldMap(zoneTier = 1): Record<string, HexTile> {
         name,
         monsterId,
         resourceId,
+        settlementId,
         landmarkLore,
         discovered: dist <= 2 || key === worldBossKey,
         visited: key === townCoord,

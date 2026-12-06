@@ -3,6 +3,7 @@ import {
   Backpack,
   BookOpen,
   Castle,
+  CloudFog,
   Coins,
   Compass,
   Gem,
@@ -15,10 +16,17 @@ import {
   ScrollText,
   Send,
   Sparkles,
+  Sun,
   Swords,
   User,
   Users,
 } from './components/GameIcons';
+import {
+  ANCIENT_SETTLEMENTS,
+  SETTLEMENT_BY_ID,
+  SettlementDefinition,
+  SettlementShopItem,
+} from './data/settlementData';
 import {
   BIOME_META,
   CLASSES,
@@ -46,13 +54,16 @@ import {
   computeDerivedStats,
   createInitialPlayer,
   enhanceCost,
+  enhanceMaterialCost,
   enhanceSuccessRate,
   expForLevel,
   getZoneRequirements,
+  MAX_ENHANCE_LEVEL,
   MAX_SKILL_RANK,
   resolveMonsterPhase,
   resolvePlayerPhase,
   startCombatState,
+  storageExpandCost,
 } from './engine/gameLogic';
 import { generateWorldMap, hexDistance, hexKey, revealAround } from './engine/hexMath';
 import { SimulatedMMOTransport } from './engine/mmoTransport';
@@ -60,20 +71,27 @@ import {
   ChatMessage,
   ClassId,
   CombatState,
+  ElementalStone,
   EquipSlot,
   HexTile,
   Item,
+  MailMessage,
   PlayerState,
   RemotePlayer,
   Skill,
   Stats,
+  StorageEntry,
 } from './types/game';
+import { ElementalMineModal } from './components/ElementalMineModal';
+import { StorageModal } from './components/StorageModal';
+import { CentralMarketModal } from './components/CentralMarketModal';
 import { HexMapCanvas } from './components/HexMapCanvas';
 import { BattleAnimationState, FloatingText } from './components/BattleStage';
 import { CardCollectionModal, GachaPullResult } from './components/CardCollectionModal';
 import { ChronicleModal } from './components/ChronicleModal';
 import { CombatModal } from './components/CombatModal';
 import { CommunityModal, PartyCandidate, VendingListing } from './components/CommunityModal';
+import { SettlementModal } from './components/SettlementModal';
 import { WikiModal } from './components/WikiModal';
 import { HeroSelectScreen } from './components/HeroSelectScreen';
 import { MainMenu } from './components/MainMenu';
@@ -104,13 +122,43 @@ function loadSavedGame(): { player: PlayerState; tiles: Record<string, HexTile> 
     // Real MMO Stamina Regen: +1 STA every 5 minutes (300,000 ms = 288 STA/day)
     const regenEarned = Math.floor((Date.now() - prevTick) / 300000);
     const restoredStamina = Math.min(maxStamina, (parsed.player.stamina ?? maxStamina) + Math.max(0, regenEarned));
+    const rawEq = parsed.player.equipment as Record<string, Item | null>;
+    const legacyAccessory = rawEq?.accessory ? { ...rawEq.accessory, slot: 'ring' as const } : null;
     const migratedPlayer: PlayerState = {
       ...parsed.player,
       expToNext: expForLevel(parsed.player.level ?? 1),
+      jobLevel: parsed.player.jobLevel ?? 1,
+      jobExp: parsed.player.jobExp ?? 0,
+      jobExpToNext: parsed.player.jobExpToNext ?? 180,
+      stats: {
+        str: parsed.player.stats?.str ?? 8,
+        int: parsed.player.stats?.int ?? 8,
+        agi: parsed.player.stats?.agi ?? 8,
+        vit: parsed.player.stats?.vit ?? 8,
+        dex: parsed.player.stats?.dex ?? 8,
+        luk: parsed.player.stats?.luk ?? 6,
+      },
+      equipment: {
+        weapon: rawEq?.weapon ?? null,
+        armor: rawEq?.armor ?? null,
+        ring: rawEq?.ring ?? legacyAccessory,
+        necklace: rawEq?.necklace ?? null,
+      },
+      elementalStones: parsed.player.elementalStones ?? [],
+      storageCapacity: parsed.player.storageCapacity ?? 100,
+      storageSlots:
+        parsed.player.storageSlots ??
+        Array.from({ length: parsed.player.storageCapacity ?? 100 }, () => null),
+      storageExpansions: parsed.player.storageExpansions ?? 0,
+      marketListings: parsed.player.marketListings ?? [],
+      marketSaleHistory: parsed.player.marketSaleHistory ?? {},
+      mailbox: parsed.player.mailbox ?? [],
       currentZone: parsed.player.currentZone ?? 1,
       highestUnlockedZone: parsed.player.highestUnlockedZone ?? 1,
       clearedZones: parsed.player.clearedZones ?? [],
       zoneBossSeals: parsed.player.zoneBossSeals ?? {},
+      liberatedSettlements: parsed.player.liberatedSettlements ?? {},
+      settlementDailyUsed: parsed.player.settlementDailyUsed ?? {},
       stamina: restoredStamina,
       maxStamina,
       lastStaminaTick: Date.now(),
@@ -126,6 +174,17 @@ function loadSavedGame(): { player: PlayerState; tiles: Record<string, HexTile> 
     for (const k of parsed.unlockedWaypoints || []) {
       if (tiles[k]) tiles[k].waypointUnlocked = true;
     }
+    const zoneLiberated = migratedPlayer.liberatedSettlements?.[migratedPlayer.currentZone] ?? [];
+    for (const sid of zoneLiberated) {
+      const sDef = SETTLEMENT_BY_ID[sid];
+      if (!sDef) continue;
+      const skey = hexKey(sDef.coord.q, sDef.coord.r);
+      if (tiles[skey]) {
+        tiles[skey].waypointUnlocked = true;
+        tiles[skey].discovered = true;
+        tiles[skey].visited = true;
+      }
+    }
     return { player: migratedPlayer, tiles };
   } catch {
     return null;
@@ -140,7 +199,7 @@ export function App() {
   const [hasSave, setHasSave] = useState<boolean>(Boolean(initial));
 
   const [player, setPlayer] = useState<PlayerState>(
-    () => initial?.player ?? createInitialPlayer('AetherHero', 'vanguard')
+    () => initial?.player ?? createInitialPlayer('Aeneas', 'vanguard')
   );
   const [tiles, setTiles] = useState<Record<string, HexTile>>(
     () => initial?.tiles ?? generateWorldMap()
@@ -185,6 +244,10 @@ export function App() {
   const [showChronicle, setShowChronicle] = useState(false);
   const [showCommunity, setShowCommunity] = useState(false);
   const [showWiki, setShowWiki] = useState(false);
+  const [showMine, setShowMine] = useState(false);
+  const [showStorage, setShowStorage] = useState(false);
+  const [showMarket, setShowMarket] = useState(false);
+  const [activeSettlementId, setActiveSettlementId] = useState<string | null>(null);
   const [lastGachaPull, setLastGachaPull] = useState<GachaPullResult[]>([]);
 
   // MMO layer
@@ -258,7 +321,13 @@ export function App() {
   }, [player, tiles]);
 
   const currentTile = tiles[hexKey(player.pos.q, player.pos.r)];
-  const inTown = currentTile?.feature === 'town';
+  const currentZoneLiberated = player.liberatedSettlements?.[player.currentZone] ?? [];
+  const inLiberatedSettlement = Boolean(
+    currentTile?.feature === 'settlement' &&
+      currentTile.settlementId &&
+      currentZoneLiberated.includes(currentTile.settlementId)
+  );
+  const inTown = currentTile?.feature === 'town' || inLiberatedSettlement;
   const cls = CLASSES[player.classId];
   const derived = computeDerivedStats(player);
 
@@ -356,7 +425,10 @@ export function App() {
       // Clicking current tile
       if (dist === 0) {
         if (tile.feature === 'town') {
-          setShowTown(true);
+          window.setTimeout(() => setShowTown(true), 0);
+        } else if (tile.feature === 'settlement' && tile.settlementId) {
+          const sid = tile.settlementId;
+          window.setTimeout(() => setActiveSettlementId(sid), 0);
         } else if (
           (tile.feature === 'monster' || tile.feature === 'dungeon' || tile.feature === 'world_boss') &&
           tile.monsterId
@@ -400,6 +472,20 @@ export function App() {
           return { ...p, hp: d.maxHp, mp: d.maxMp };
         });
         pushToast('Entered Solhaven Sanctuary — HP & MP Fully Restored!');
+      } else if (tile.feature === 'settlement' && tile.settlementId) {
+        const sDef = SETTLEMENT_BY_ID[tile.settlementId];
+        const isLib = (player.liberatedSettlements?.[player.currentZone] ?? []).includes(tile.settlementId);
+        if (isLib) {
+          setPlayer((p) => {
+            const d = computeDerivedStats(p);
+            return { ...p, hp: d.maxHp, mp: d.maxMp };
+          });
+          pushToast(`Entered ${sDef?.name ?? tile.name} — HP & MP Restored beneath sunlit banners!`);
+        } else {
+          pushToast(`Approached ${sDef?.name ?? tile.name} (Shrouded in Creeping Dusk)`);
+        }
+        const sid = tile.settlementId;
+        window.setTimeout(() => setActiveSettlementId(sid), 0);
       } else if (tile.feature === 'landmark' && !tile.landmarkDiscovered) {
         const expGain = 65 * player.currentZone;
         const goldGain = 55 * player.currentZone;
@@ -506,6 +592,83 @@ export function App() {
 
       if (pRes.nextCombat.outcome === 'victory') {
         const tile = tiles[combat.tileKey];
+        if (combat.liberationSettlementId) {
+          const sDef = SETTLEMENT_BY_ID[combat.liberationSettlementId];
+          if (sDef) {
+            const zone = player.currentZone;
+            const bonusExp = sDef.liberationReward.exp * zone;
+            const bonusGold = sDef.liberationReward.gold * zone;
+            const bonusTickets = sDef.liberationReward.tickets;
+
+            setCombat((prev) =>
+              prev && prev.rewards
+                ? {
+                    ...prev,
+                    rewards: {
+                      ...prev.rewards,
+                      exp: prev.rewards.exp + bonusExp,
+                      gold: prev.rewards.gold + bonusGold,
+                      liberatedTownName: sDef.name,
+                    },
+                  }
+                : prev
+            );
+
+            setTiles((prev) => {
+              const revealed = revealAround(prev, sDef.coord, 2);
+              const next = { ...revealed };
+              for (const key of Object.keys(next)) {
+                const t = next[key];
+                if (hexDistance(sDef.coord, { q: t.q, r: t.r }) <= 1) {
+                  next[key] = { ...t, discovered: true, visited: true };
+                }
+              }
+              const sKey = hexKey(sDef.coord.q, sDef.coord.r);
+              if (next[sKey]) {
+                next[sKey] = {
+                  ...next[sKey],
+                  discovered: true,
+                  visited: true,
+                  waypointUnlocked: true,
+                };
+              }
+              return next;
+            });
+
+            setPlayer((prev) => {
+              const prevZoneLibs = prev.liberatedSettlements?.[zone] ?? [];
+              if (prevZoneLibs.includes(sDef.id)) return prev;
+              const nextZoneLibs = [...prevZoneLibs, sDef.id];
+              const updated: PlayerState = {
+                ...prev,
+                gold: prev.gold + bonusGold,
+                gachaTickets: (prev.gachaTickets ?? 0) + bonusTickets,
+                liberatedSettlements: {
+                  ...(prev.liberatedSettlements ?? {}),
+                  [zone]: nextZoneLibs,
+                },
+                quests: advanceQuestProgress(prev.quests, 'liberate', sDef.id),
+              };
+              const { nextPlayer } = applyExpAndLevelUp(updated, bonusExp);
+              const d = computeDerivedStats(nextPlayer);
+              return {
+                ...nextPlayer,
+                maxHp: d.maxHp,
+                maxMp: d.maxMp,
+                hp: d.maxHp,
+                mp: d.maxMp,
+              };
+            });
+
+            pushToast(
+              `TOWN LIBERATED: ${sDef.name}! Unlocked ${sDef.blessingName}, Market & Fast Travel!`
+            );
+            pushSystemLog(
+              `[DAWN RESTORED] ${player.name} liberated ${sDef.name} from the Creeping Dusk! (${sDef.blessingDesc})`,
+              'loot'
+            );
+          }
+        }
         if (tile && tile.feature === 'monster') {
           setTiles((prev) => ({
             ...prev,
@@ -688,19 +851,24 @@ export function App() {
   const handleEnhance = (slot: EquipSlot) => {
     if (!inTown) return;
     const item = player.equipment[slot];
-    if (!item || item.enhanceLevel >= 10) return;
+    if (!item || item.enhanceLevel >= MAX_ENHANCE_LEVEL) return;
     const cost = enhanceCost(item);
-    if (player.gold < cost) return;
+    const matCost = enhanceMaterialCost(item.enhanceLevel);
+    const coresOwned = player.materials['enhance_core'] ?? 0;
+    if (player.gold < cost || coresOwned < matCost) return;
     const rate = enhanceSuccessRate(item.enhanceLevel);
     const success = Math.random() * 100 < rate;
 
     setPlayer((p) => {
       const curr = p.equipment[slot];
       if (!curr) return p;
-      const nextItem: Item = success ? { ...curr, enhanceLevel: curr.enhanceLevel + 1 } : curr;
+      // GDD Section 3: Max +5; on fail drops by 1 level (min 0), never breaks
+      const nextLv = success ? curr.enhanceLevel + 1 : Math.max(0, curr.enhanceLevel - 1);
+      const nextItem: Item = { ...curr, enhanceLevel: nextLv };
       const next: PlayerState = {
         ...p,
         gold: p.gold - cost,
+        materials: { ...p.materials, enhance_core: Math.max(0, (p.materials['enhance_core'] ?? 0) - matCost) },
         equipment: { ...p.equipment, [slot]: nextItem },
       };
       const d = computeDerivedStats(next);
@@ -712,8 +880,314 @@ export function App() {
       pushToast(`Enhancement Success! ${item.name} +${item.enhanceLevel + 1}`);
       pushSystemLog(`[FORGE] Enhanced ${item.name} to +${item.enhanceLevel + 1}!`, 'loot');
     } else {
-      pushToast(`Enhancement Failed (Item safe; spent ${cost}G)`);
+      const dropped = Math.max(0, item.enhanceLevel - 1);
+      pushToast(`Enhancement Failed! ${item.name} dropped to +${dropped} (No break)`);
+      pushSystemLog(`[FORGE] Enhancement failed: ${item.name} -> +${dropped}`, 'combat');
     }
+  };
+
+  const handleResetStats = () => {
+    if ((player.materials['stat_reset_scroll'] ?? 0) < 1) return;
+    const base = CLASSES[player.classId].baseStats;
+    setPlayer((p) => {
+      const spent =
+        Math.max(0, p.stats.str - base.str) +
+        Math.max(0, p.stats.agi - base.agi) +
+        Math.max(0, p.stats.vit - base.vit) +
+        Math.max(0, p.stats.int - base.int) +
+        Math.max(0, (p.stats.dex ?? base.dex) - base.dex) +
+        Math.max(0, (p.stats.luk ?? base.luk) - base.luk);
+      const next: PlayerState = {
+        ...p,
+        stats: { ...base },
+        statPoints: p.statPoints + spent,
+        materials: { ...p.materials, stat_reset_scroll: (p.materials['stat_reset_scroll'] ?? 1) - 1 },
+      };
+      const d = computeDerivedStats(next);
+      next.maxHp = d.maxHp;
+      next.maxMp = d.maxMp;
+      next.hp = Math.min(next.hp, d.maxHp);
+      next.mp = Math.min(next.mp, d.maxMp);
+      return next;
+    });
+    pushToast('Status Points Reset!');
+  };
+
+  // Elemental Mine & Imbue handlers (GDD Section 2)
+  const handleStoneMined = (stone: ElementalStone, perfect: boolean) => {
+    setPlayer((p) => ({
+      ...p,
+      elementalStones: [stone, ...(p.elementalStones ?? [])],
+    }));
+    pushToast(`${perfect ? 'Perfect! ' : ''}Mined ${stone.name} (${stone.usesLeft} uses)`);
+  };
+
+  const handleImbueWeapon = (stoneId: string) => {
+    const fee = 50;
+    const stone = (player.elementalStones ?? []).find((s) => s.id === stoneId);
+    if (!stone || !player.equipment.weapon || player.gold < fee) return;
+    setPlayer((p) => {
+      if (!p.equipment.weapon) return p;
+      const next: PlayerState = {
+        ...p,
+        gold: p.gold - fee,
+        elementalStones: (p.elementalStones ?? []).filter((s) => s.id !== stoneId),
+        equipment: {
+          ...p.equipment,
+          weapon: { ...p.equipment.weapon, imbuedStone: stone },
+        },
+      };
+      const d = computeDerivedStats(next);
+      next.maxHp = d.maxHp;
+      return next;
+    });
+    pushToast(`Imbued ${stone.name} onto weapon (-${fee}G)`);
+  };
+
+  // Personal Storage handlers (GDD Section 5)
+  const handleExpandStorage = () => {
+    const exp = player.storageExpansions ?? 0;
+    const cost = storageExpandCost(exp);
+    if (player.gold < cost) return;
+    setPlayer((p) => {
+      const cap = (p.storageCapacity ?? 100) + 10;
+      const slots = [...(p.storageSlots ?? Array.from({ length: p.storageCapacity ?? 100 }, () => null))];
+      while (slots.length < cap) slots.push(null);
+      return {
+        ...p,
+        gold: p.gold - cost,
+        storageCapacity: cap,
+        storageSlots: slots,
+        storageExpansions: exp + 1,
+      };
+    });
+    pushToast('Expanded Personal Storage by +10 slots!');
+  };
+
+  const handleDepositItem = (itemId: string) => {
+    const item = player.inventory.find((i) => i.id === itemId);
+    if (!item) return;
+    setPlayer((p) => {
+      const cap = p.storageCapacity ?? 100;
+      const slots = Array.from({ length: cap }, (_, i) => p.storageSlots?.[i] ?? null);
+      const emptyIdx = slots.findIndex((s) => s === null);
+      if (emptyIdx === -1) return p;
+      slots[emptyIdx] = { id: `st_${Date.now()}_${Math.random()}`, kind: 'item', item, qty: 1 };
+      return {
+        ...p,
+        inventory: p.inventory.filter((i) => i.id !== itemId),
+        storageSlots: slots,
+      };
+    });
+  };
+
+  const handleDepositStone = (stoneId: string) => {
+    const stone = (player.elementalStones ?? []).find((s) => s.id === stoneId);
+    if (!stone) return;
+    setPlayer((p) => {
+      const cap = p.storageCapacity ?? 100;
+      const slots = Array.from({ length: cap }, (_, i) => p.storageSlots?.[i] ?? null);
+      const emptyIdx = slots.findIndex((s) => s === null);
+      if (emptyIdx === -1) return p;
+      slots[emptyIdx] = { id: `st_${Date.now()}_${Math.random()}`, kind: 'stone', stone, qty: 1 };
+      return {
+        ...p,
+        elementalStones: (p.elementalStones ?? []).filter((s) => s.id !== stoneId),
+        storageSlots: slots,
+      };
+    });
+  };
+
+  const handleDepositMaterial = (materialId: string) => {
+    const qty = player.materials[materialId] ?? 0;
+    if (qty <= 0) return;
+    setPlayer((p) => {
+      const cap = p.storageCapacity ?? 100;
+      const slots = Array.from({ length: cap }, (_, i) => p.storageSlots?.[i] ?? null);
+      let remaining = p.materials[materialId] ?? 0;
+      // Stack up to 99 per slot
+      for (let i = 0; i < slots.length && remaining > 0; i++) {
+        const s = slots[i];
+        if (s && s.kind === 'material' && s.materialId === materialId && (s.qty ?? 0) < 99) {
+          const add = Math.min(remaining, 99 - (s.qty ?? 0));
+          slots[i] = { ...s, qty: (s.qty ?? 0) + add };
+          remaining -= add;
+        }
+      }
+      while (remaining > 0) {
+        const emptyIdx = slots.findIndex((s) => s === null);
+        if (emptyIdx === -1) break;
+        const add = Math.min(remaining, 99);
+        slots[emptyIdx] = {
+          id: `st_${Date.now()}_${Math.random()}`,
+          kind: 'material',
+          materialId,
+          qty: add,
+        };
+        remaining -= add;
+      }
+      return {
+        ...p,
+        materials: { ...p.materials, [materialId]: remaining },
+        storageSlots: slots,
+      };
+    });
+  };
+
+  const handleWithdrawStorageSlot = (slotIndex: number) => {
+    setPlayer((p) => {
+      const cap = p.storageCapacity ?? 100;
+      const slots = Array.from({ length: cap }, (_, i) => p.storageSlots?.[i] ?? null);
+      const entry = slots[slotIndex];
+      if (!entry) return p;
+      slots[slotIndex] = null;
+      if (entry.kind === 'item' && entry.item) {
+        return { ...p, inventory: [entry.item, ...p.inventory], storageSlots: slots };
+      }
+      if (entry.kind === 'stone' && entry.stone) {
+        return { ...p, elementalStones: [entry.stone, ...(p.elementalStones ?? [])], storageSlots: slots };
+      }
+      if (entry.kind === 'material' && entry.materialId) {
+        return {
+          ...p,
+          materials: { ...p.materials, [entry.materialId]: (p.materials[entry.materialId] ?? 0) + (entry.qty ?? 1) },
+          storageSlots: slots,
+        };
+      }
+      return p;
+    });
+  };
+
+  const handleSwapStorageSlots = (fromIdx: number, toIdx: number) => {
+    setPlayer((p) => {
+      const cap = p.storageCapacity ?? 100;
+      const slots: Array<StorageEntry | null> = Array.from({ length: cap }, (_, i) => p.storageSlots?.[i] ?? null);
+      const tmp = slots[fromIdx];
+      slots[fromIdx] = slots[toIdx];
+      slots[toIdx] = tmp;
+      return { ...p, storageSlots: slots };
+    });
+  };
+
+  // Central Market & Mailbox handlers (GDD Section 4)
+  const handleMarketBuyItem = (item: Item, price: number, refKey: string) => {
+    if (player.gold < price) return;
+    const bagFull = player.inventory.length >= 40;
+    setPlayer((p) => {
+      const hist = p.marketSaleHistory ?? {};
+      const nextHist = { ...hist, [refKey]: [...(hist[refKey] ?? []).slice(-9), price] };
+      if (bagFull) {
+        const mail: MailMessage = {
+          id: `mail_${Date.now()}_${Math.random()}`,
+          title: `Market Purchase: ${item.name}`,
+          body: 'Your bag was full, so your purchased item was delivered to your Mailbox.',
+          item,
+          createdAt: Date.now(),
+          claimed: false,
+        };
+        return { ...p, gold: p.gold - price, marketSaleHistory: nextHist, mailbox: [mail, ...(p.mailbox ?? [])] };
+      }
+      return { ...p, gold: p.gold - price, marketSaleHistory: nextHist, inventory: [item, ...p.inventory] };
+    });
+    pushToast(bagFull ? `Bought ${item.name} -> Sent to Mailbox (Bag full)` : `Bought ${item.name} (-${price}G)`);
+  };
+
+  const handleMarketBuyStone = (stone: ElementalStone, price: number, refKey: string) => {
+    if (player.gold < price) return;
+    setPlayer((p) => {
+      const hist = p.marketSaleHistory ?? {};
+      const nextHist = { ...hist, [refKey]: [...(hist[refKey] ?? []).slice(-9), price] };
+      return {
+        ...p,
+        gold: p.gold - price,
+        marketSaleHistory: nextHist,
+        elementalStones: [stone, ...(p.elementalStones ?? [])],
+      };
+    });
+    pushToast(`Bought ${stone.name} (-${price}G)`);
+  };
+
+  const handleMarketListItem = (itemId: string, price: number, refPrice: number) => {
+    const item = player.inventory.find((i) => i.id === itemId);
+    if (!item || (player.marketListings?.length ?? 0) >= 5) return;
+    setPlayer((p) => ({
+      ...p,
+      inventory: p.inventory.filter((i) => i.id !== itemId),
+      marketListings: [
+        ...(p.marketListings ?? []),
+        { id: `list_${Date.now()}_${Math.random()}`, kind: 'item', item, price, referencePrice: refPrice, listedAt: Date.now() },
+      ],
+    }));
+    pushToast(`Listed ${item.name} for ${price}G (Locked)`);
+  };
+
+  const handleMarketListStone = (stoneId: string, price: number, refPrice: number) => {
+    const stone = (player.elementalStones ?? []).find((s) => s.id === stoneId);
+    if (!stone || (player.marketListings?.length ?? 0) >= 5) return;
+    setPlayer((p) => ({
+      ...p,
+      elementalStones: (p.elementalStones ?? []).filter((s) => s.id !== stoneId),
+      marketListings: [
+        ...(p.marketListings ?? []),
+        { id: `list_${Date.now()}_${Math.random()}`, kind: 'stone', stone, price, referencePrice: refPrice, listedAt: Date.now() },
+      ],
+    }));
+    pushToast(`Listed ${stone.name} for ${price}G (Locked)`);
+  };
+
+  const handleMarketCancelListing = (listingId: string) => {
+    setPlayer((p) => {
+      const found = (p.marketListings ?? []).find((l) => l.id === listingId);
+      if (!found) return p;
+      const nextListings = (p.marketListings ?? []).filter((l) => l.id !== listingId);
+      if (found.kind === 'item' && found.item) {
+        return { ...p, marketListings: nextListings, inventory: [found.item, ...p.inventory] };
+      }
+      if (found.kind === 'stone' && found.stone) {
+        return { ...p, marketListings: nextListings, elementalStones: [found.stone, ...(p.elementalStones ?? [])] };
+      }
+      return { ...p, marketListings: nextListings };
+    });
+    pushToast('Listing cancelled — item returned to bag.');
+  };
+
+  const handleMarketCompleteSale = (listingId: string) => {
+    setPlayer((p) => {
+      const found = (p.marketListings ?? []).find((l) => l.id === listingId);
+      if (!found) return p;
+      const fee = Math.ceil(found.price * 0.05);
+      const netGold = Math.max(1, found.price - fee);
+      const name = found.item?.name ?? found.stone?.name ?? 'Item';
+      const mail: MailMessage = {
+        id: `mail_${Date.now()}_${Math.random()}`,
+        title: `Sold: ${name}`,
+        body: `Sold for ${found.price}G (5% market fee: -${fee}G). Net proceeds: +${netGold}G.`,
+        gold: netGold,
+        createdAt: Date.now(),
+        claimed: false,
+      };
+      return {
+        ...p,
+        marketListings: (p.marketListings ?? []).filter((l) => l.id !== listingId),
+        mailbox: [mail, ...(p.mailbox ?? [])],
+      };
+    });
+    pushToast('Item sold! Net proceeds (after 5% fee) sent to Mailbox.');
+  };
+
+  const handleClaimMail = (mailId: string) => {
+    setPlayer((p) => {
+      const found = (p.mailbox ?? []).find((m) => m.id === mailId && !m.claimed);
+      if (!found) return p;
+      return {
+        ...p,
+        gold: p.gold + (found.gold ?? 0),
+        inventory: found.item ? [found.item, ...p.inventory] : p.inventory,
+        elementalStones: found.stone ? [found.stone, ...(p.elementalStones ?? [])] : p.elementalStones,
+        mailbox: (p.mailbox ?? []).map((m) => (m.id === mailId ? { ...m, claimed: true } : m)),
+      };
+    });
+    pushToast('Claimed mail rewards!');
   };
 
   // Town actions
@@ -940,7 +1414,115 @@ export function App() {
     setHasSave(true);
     setScreen('playing');
     setCenterReq((c) => c + 1);
-    pushToast(`Welcome to Aetheria, ${freshPlayer.name} (${CLASSES[classId].race} • ${CLASSES[classId].element})!`);
+    pushToast(`Welcome to Ilyria, ${freshPlayer.name} (${CLASSES[classId].race} • ${CLASSES[classId].element})!`);
+  };
+
+  // Ancient Town Liberation & Specialty Market Handlers
+  const handleChallengeSettlement = (settlement: SettlementDefinition) => {
+    const reqSta = 10;
+    if (player.stamina < reqSta) {
+      pushToast(`Not enough Stamina (${player.stamina}/${reqSta} STA) to challenge ${settlement.guardianName}.`);
+      return;
+    }
+    const baseTemplate = MONSTERS[settlement.guardianMonsterId] ?? MONSTERS.goblin;
+    const customWarden = scaleMonsterForZone(
+      {
+        ...baseTemplate,
+        name: settlement.guardianName,
+        nameTh: settlement.guardianName,
+        level: settlement.level,
+        maxHp: Math.round(baseTemplate.maxHp * 1.15),
+        atk: Math.round(baseTemplate.atk * 1.05),
+      },
+      player.currentZone
+    );
+
+    setPlayer((p) => ({
+      ...p,
+      stamina: Math.max(0, p.stamina - reqSta),
+      lastStaminaTick: Date.now(),
+    }));
+    setActiveSettlementId(null);
+    resetBattleAnim();
+    setCombat(
+      startCombatState(
+        hexKey(settlement.coord.q, settlement.coord.r),
+        customWarden,
+        player,
+        settlement.id
+      )
+    );
+  };
+
+  const handleRestAtTown = (settlement: SettlementDefinition) => {
+    setPlayer((p) => {
+      const d = computeDerivedStats(p);
+      return { ...p, hp: d.maxHp, mp: d.maxMp };
+    });
+    pushToast(`Rested at ${settlement.name} — HP & MP Restored 100%!`);
+  };
+
+  const handleBuySettlementItem = (settlement: SettlementDefinition, item: SettlementShopItem) => {
+    if (player.gold < item.price) return;
+    const dailyKey = `${settlement.id}:${item.id}`;
+    if (item.kind === 'daily_stamina') {
+      if (player.settlementDailyUsed?.[dailyKey] === todayKey) {
+        pushToast('Already enjoyed this town’s daily hospitality today. Return tomorrow!');
+        return;
+      }
+      if (player.stamina >= player.maxStamina) {
+        pushToast('Your Stamina is already full!');
+        return;
+      }
+      const staGain = item.staminaAmount ?? 20;
+      setPlayer((p) => {
+        const d = computeDerivedStats(p);
+        return {
+          ...p,
+          gold: p.gold - item.price,
+          stamina: Math.min(p.maxStamina, p.stamina + staGain),
+          hp: d.maxHp,
+          mp: d.maxMp,
+          settlementDailyUsed: { ...(p.settlementDailyUsed ?? {}), [dailyKey]: todayKey },
+        };
+      });
+      pushToast(`${settlement.name}: Enjoyed ${item.label} (+${staGain} STA & Full HP/MP)!`);
+      return;
+    }
+
+    setPlayer((p) => {
+      if (p.gold < item.price) return p;
+      const qty = item.qty ?? 1;
+      if (item.kind === 'potion_hp') {
+        return { ...p, gold: p.gold - item.price, potions: { ...p.potions, hp: p.potions.hp + qty } };
+      }
+      if (item.kind === 'potion_mp') {
+        return { ...p, gold: p.gold - item.price, potions: { ...p.potions, mp: p.potions.mp + qty } };
+      }
+      if (item.kind === 'ticket') {
+        return { ...p, gold: p.gold - item.price, gachaTickets: (p.gachaTickets ?? 0) + qty };
+      }
+      if (item.kind === 'material' && item.materialId) {
+        return {
+          ...p,
+          gold: p.gold - item.price,
+          materials: {
+            ...(p.materials ?? {}),
+            [item.materialId]: (p.materials?.[item.materialId] ?? 0) + qty,
+          },
+        };
+      }
+      if (item.kind === 'gear') {
+        const forged = generateItem(Math.max(p.level, settlement.level), item.gearRarity ?? 'rare');
+        return {
+          ...p,
+          gold: p.gold - item.price,
+          inventory: [forged, ...p.inventory],
+        };
+      }
+      return p;
+    });
+    pushToast(`Purchased ${item.label} in ${settlement.name}!`);
   };
 
   const handleGachaSummon = (count: 1 | 10, useTicket: boolean) => {
@@ -1163,6 +1745,7 @@ export function App() {
         <WikiModal
           open={showWiki}
           currentZone={player.currentZone}
+          liberatedSettlementIds={currentZoneLiberated}
           onClose={() => setShowWiki(false)}
         />
       </>
@@ -1193,9 +1776,9 @@ export function App() {
             <img src={CLASS_AVATAR[player.classId]} alt={cls.name} className="brand-avatar-img" />
           </button>
           <div>
-            <div className="brand-title">AETHERIA: HEX REALMS</div>
+            <div className="brand-title">AENEAS</div>
             <div className="brand-sub inline-ic">
-              <span>{player.name} • Lv.{player.level} {cls.race} {cls.name} •</span>
+              <span>{player.name} • Lv.{player.level} {cls.name} •</span>
               <span className="gold-text inline-ic"><Coins size={12} /> {player.gold}G</span>
             </div>
           </div>
@@ -1221,7 +1804,7 @@ export function App() {
             </div>
           </div>
           <div className="hud-bar-item">
-            <div className="bar-wrap sm" title="Aether Stamina (regenerates +1 every 45s; refills via Daily Supply)">
+            <div className="bar-wrap sm" title="Stamina (regenerates +1 every 5 min; refills via Daily Supply & Liberated Towns)">
               <div className="bar-fill sta" style={{ width: `${Math.round((player.stamina / player.maxStamina) * 100)}%` }} />
               <span className="bar-label">STA {player.stamina}/{player.maxStamina}</span>
             </div>
@@ -1243,14 +1826,36 @@ export function App() {
           <button type="button" className="hud-btn" onClick={handleReturnTown} title="Return to Solhaven">
             <Home size={15} /> Town
           </button>
-          {inTown && (
+          {currentTile?.feature === 'town' && (
             <button type="button" className="hud-btn highlight" onClick={() => setShowTown(true)}>
               <Castle size={15} /> Citadel
               {dailyAvailable && <span className="notif-dot">!</span>}
             </button>
           )}
+          {currentTile?.feature === 'settlement' && currentTile.settlementId && (
+            <button
+              type="button"
+              className="hud-btn highlight"
+              onClick={() => setActiveSettlementId(currentTile.settlementId!)}
+            >
+              {inLiberatedSettlement ? <Sun size={15} /> : <CloudFog size={15} />}{' '}
+              {SETTLEMENT_BY_ID[currentTile.settlementId]?.shortName ?? 'Town'}
+            </button>
+          )}
           <button type="button" className="hud-btn" onClick={() => setShowInventory(true)}>
             <Backpack size={15} /> Bag ({player.inventory.length})
+          </button>
+          <button type="button" className="hud-btn" onClick={() => setShowStorage(true)} title="Personal Storage (100+ slots)">
+            <Gift size={15} /> Storage
+          </button>
+          <button type="button" className="hud-btn" onClick={() => setShowMine(true)} title="Elemental Mine & Blacksmith Imbue">
+            <Gem size={15} /> Mine
+          </button>
+          <button type="button" className="hud-btn" onClick={() => setShowMarket(true)} title="Central Market & Mailbox">
+            <Coins size={15} /> Market
+            {(player.mailbox?.filter((m) => !m.claimed).length ?? 0) > 0 && (
+              <span className="notif-dot">{player.mailbox?.filter((m) => !m.claimed).length}</span>
+            )}
           </button>
           <button type="button" className="hud-btn card-btn" onClick={() => setShowCards(true)}>
             <Layers size={15} /> Cards ({Object.keys(player.cards ?? {}).length}/{GACHA_CARDS.length})
@@ -1308,14 +1913,17 @@ export function App() {
             <Compass size={15} />
             <span>
               <strong>{getZoneMeta(player.currentZone).nameTh}</strong> •{' '}
-              {BIOME_META[currentTile?.biome ?? 'town'].nameTh} • ({player.pos.q}, {player.pos.r})
+              {BIOME_META[currentTile?.biome ?? 'town'].nameTh} • ({player.pos.q}, {player.pos.r}) •{' '}
+              <strong style={{ color: '#fde047' }}>
+                Towns {currentZoneLiberated.length}/{ANCIENT_SETTLEMENTS.length}
+              </strong>
             </span>
           </div>
 
           {/* Waypoint Quick Warp Bar */}
           {unlockedWaypoints.length > 1 && (
             <div className="waypoint-bar">
-              <span className="wp-label inline-ic"><Compass size={13} /> Waypoints:</span>
+              <span className="wp-label inline-ic"><Compass size={13} /> Fast Travel:</span>
               {unlockedWaypoints.map((wp) => (
                 <button
                   key={wp.key}
@@ -1326,7 +1934,11 @@ export function App() {
                     setCenterReq((c) => c + 1);
                   }}
                 >
-                  {wp.feature === 'town' ? 'Solhaven' : wp.name?.replace('Waypoint: ', '')}
+                  {wp.feature === 'town'
+                    ? 'Solhaven'
+                    : wp.feature === 'settlement' && wp.settlementId
+                    ? SETTLEMENT_BY_ID[wp.settlementId]?.shortName ?? wp.name
+                    : wp.name?.replace('Waypoint: ', '')}
                 </button>
               ))}
             </div>
@@ -1390,7 +2002,33 @@ export function App() {
                   {selectedTile.name ?? BIOME_META[selectedTile.biome].name}
                 </div>
                 <div className="muted small">{BIOME_META[selectedTile.biome].description}</div>
-                {selectedTile.monsterId && (() => {
+                {selectedTile.feature === 'settlement' && selectedTile.settlementId && (() => {
+                  const st = SETTLEMENT_BY_ID[selectedTile.settlementId];
+                  if (!st) return null;
+                  const isLib = currentZoneLiberated.includes(st.id);
+                  return (
+                    <div className={`insp-tag ${isLib ? 'resource' : 'danger'}`}>
+                      <div className="inline-ic">
+                        {isLib ? <Sun size={13} /> : <CloudFog size={13} />}{' '}
+                        <strong>{st.category}</strong> • {isLib ? 'Liberated & Radiant' : 'Shrouded in Dusk'}
+                      </div>
+                      <div className="muted small" style={{ marginTop: 2 }}>
+                        Blessing: <strong>{st.blessingName}</strong> ({st.blessingDesc})
+                      </div>
+                      {selectedTile.key === currentTile?.key && (
+                        <button
+                          type="button"
+                          className="btn xs accent full"
+                          style={{ marginTop: 6 }}
+                          onClick={() => setActiveSettlementId(st.id)}
+                        >
+                          {isLib ? `Enter ${st.shortName} Market` : `Inspect & Liberate ${st.shortName}`}
+                        </button>
+                      )}
+                    </div>
+                  );
+                })()}
+                {selectedTile.monsterId && selectedTile.feature !== 'settlement' && (() => {
                   const sm = scaleMonsterForZone(MONSTERS[selectedTile.monsterId], player.currentZone);
                   return (
                     <div className="insp-tag danger">
@@ -1469,6 +2107,8 @@ export function App() {
           resetBattleAnim();
           setCombat(null);
         }}
+        isDungeon={Boolean(combat && tiles[combat.tileKey]?.feature === 'dungeon')}
+        onOpenStorage={() => setShowStorage(true)}
       />
 
       <InventoryModal
@@ -1503,6 +2143,14 @@ export function App() {
           setShowTown(false);
           setShowQuests(true);
         }}
+        onOpenMarket={() => {
+          setShowTown(false);
+          setShowMarket(true);
+        }}
+        onOpenMine={() => {
+          setShowTown(false);
+          setShowMine(true);
+        }}
       />
 
       <QuestModal
@@ -1518,6 +2166,7 @@ export function App() {
         player={player}
         onClose={() => setShowChar(false)}
         onAllocateStat={handleAllocateStat}
+        onResetStats={handleResetStats}
         onUpgradeSkill={handleUpgradeSkill}
       />
 
@@ -1565,10 +2214,62 @@ export function App() {
         onPlazaShout={handlePlazaShout}
       />
 
+      <SettlementModal
+        open={Boolean(activeSettlementId)}
+        settlement={activeSettlementId ? SETTLEMENT_BY_ID[activeSettlementId] ?? null : null}
+        player={player}
+        todayKey={todayKey}
+        onClose={() => setActiveSettlementId(null)}
+        onChallengeLiberation={handleChallengeSettlement}
+        onRestAtTown={handleRestAtTown}
+        onBuySettlementItem={handleBuySettlementItem}
+        onOpenMarket={() => {
+          setActiveSettlementId(null);
+          setShowMarket(true);
+        }}
+      />
+
       <WikiModal
         open={showWiki}
         currentZone={player.currentZone}
+        liberatedSettlementIds={currentZoneLiberated}
         onClose={() => setShowWiki(false)}
+      />
+
+      <ElementalMineModal
+        open={showMine}
+        player={player}
+        onClose={() => setShowMine(false)}
+        onStoneMined={handleStoneMined}
+        onImbueWeapon={handleImbueWeapon}
+      />
+
+      <StorageModal
+        open={showStorage}
+        player={player}
+        inDungeon={Boolean(
+          combat ? tiles[combat.tileKey]?.feature === 'dungeon' : currentTile?.feature === 'dungeon'
+        )}
+        onClose={() => setShowStorage(false)}
+        onExpand={handleExpandStorage}
+        onDepositItem={handleDepositItem}
+        onDepositStone={handleDepositStone}
+        onDepositMaterial={handleDepositMaterial}
+        onWithdrawSlot={handleWithdrawStorageSlot}
+        onSwapSlots={handleSwapStorageSlots}
+      />
+
+      <CentralMarketModal
+        open={showMarket}
+        player={player}
+        onClose={() => setShowMarket(false)}
+        onBuyItem={handleMarketBuyItem}
+        onBuyStone={handleMarketBuyStone}
+        onListItem={handleMarketListItem}
+        onListStone={handleMarketListStone}
+        onCancelListing={handleMarketCancelListing}
+        onCompleteSale={handleMarketCompleteSale}
+        onClaimMail={handleClaimMail}
       />
     </div>
   );

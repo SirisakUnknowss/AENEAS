@@ -28,6 +28,7 @@ import {
 import { CLASS_AVATAR, getItemImage, MONSTER_ART } from '../data/artAssets';
 import {
   CLASSES,
+  ELEMENTAL_STONE_META,
   ForgeRecipe,
   getZoneMeta,
   MONSTERS,
@@ -39,12 +40,14 @@ import {
 import {
   computeDerivedStats,
   enhanceCost,
+  enhanceMaterialCost,
   enhanceSuccessRate,
   getActiveSkillRank,
   getEnhancedValue,
   getPassiveRank,
   getScaledSkill,
   getZoneRequirements,
+  MAX_ENHANCE_LEVEL,
   MAX_SKILL_RANK,
 } from '../engine/gameLogic';
 import { ClassId, EquipSlot, Item, PlayerState, Stats } from '../types/game';
@@ -78,7 +81,11 @@ export const InventoryModal: React.FC<InventoryModalProps> = ({
 
   const activeSelection = (() => {
     if (!selected) {
-      const firstEq = player.equipment.weapon ?? player.equipment.armor ?? player.equipment.accessory;
+      const firstEq =
+        player.equipment.weapon ??
+        player.equipment.armor ??
+        player.equipment.ring ??
+        player.equipment.necklace;
       if (firstEq) return { source: 'equipped' as const, item: firstEq };
       if (player.inventory[0]) return { source: 'bag' as const, item: player.inventory[0] };
       return null;
@@ -95,7 +102,8 @@ export const InventoryModal: React.FC<InventoryModalProps> = ({
   const slotMeta: Array<{ slot: EquipSlot; label: string; icon: React.ReactNode }> = [
     { slot: 'weapon', label: 'Weapon', icon: <Swords size={22} /> },
     { slot: 'armor', label: 'Armor', icon: <Shield size={22} /> },
-    { slot: 'accessory', label: 'Relic', icon: <Gem size={22} /> },
+    { slot: 'ring', label: 'Ring', icon: <Gem size={22} /> },
+    { slot: 'necklace', label: 'Necklace', icon: <Sparkles size={22} /> },
   ];
 
   const totalSlots = Math.max(12, Math.ceil(player.inventory.length / 4) * 4);
@@ -124,13 +132,24 @@ export const InventoryModal: React.FC<InventoryModalProps> = ({
               const item = player.equipment[slot];
               const rar = item ? RARITY_META[item.rarity] : null;
               const isSelected = activeSelection?.source === 'equipped' && activeSelection.item.slot === slot;
+              const stoneMeta =
+                item?.slot === 'weapon' && item.imbuedStone
+                  ? ELEMENTAL_STONE_META[item.imbuedStone.element]
+                  : null;
               return (
                 <button
                   key={slot}
                   type="button"
                   className={`item-tile equip-tile ${isSelected ? 'selected' : ''} ${!item ? 'empty' : ''}`}
                   style={
-                    rar
+                    stoneMeta
+                      ? {
+                          borderColor: stoneMeta.color,
+                          boxShadow: isSelected
+                            ? `0 0 0 2px #fff, 0 0 18px ${stoneMeta.glow}`
+                            : `0 0 14px ${stoneMeta.glow}`,
+                        }
+                      : rar
                       ? {
                           borderColor: rar.color,
                           boxShadow: isSelected ? `0 0 0 2px #fff, 0 0 18px ${rar.color}88` : `0 0 12px ${rar.color}44`,
@@ -163,6 +182,9 @@ export const InventoryModal: React.FC<InventoryModalProps> = ({
             <span className="inline-ic"><Heart size={12} color="#4ade80" /> {derived.maxHp}</span>
             <span className="inline-ic"><Zap size={12} color="#fbbf24" /> {derived.critChance}%</span>
             <span className="gold-text inline-ic"><Coins size={12} /> {player.gold}</span>
+            <span className="inline-ic" title="Enhancement Cores (Drops from Bosses & Dungeons only)">
+              <Hammer size={12} color="#fbbf24" /> Cores: {player.materials['enhance_core'] ?? 0}
+            </span>
           </div>
         </div>
 
@@ -205,6 +227,8 @@ export const InventoryModal: React.FC<InventoryModalProps> = ({
         const { item, source } = activeSelection;
         const rar = RARITY_META[item.rarity];
         const cost = enhanceCost(item);
+        const matCost = enhanceMaterialCost(item.enhanceLevel);
+        const coresOwned = player.materials['enhance_core'] ?? 0;
         const rate = enhanceSuccessRate(item.enhanceLevel);
         const canEquip = player.level >= item.levelReq;
 
@@ -238,12 +262,36 @@ export const InventoryModal: React.FC<InventoryModalProps> = ({
                 )}
                 {item.hpBonus > 0 && (
                   <span className="stat-chip inline-ic">
-                    <Heart size={11} color="#4ade80" /> HP +{getEnhancedValue(item.hpBonus, item.enhanceLevel)}
+                    <Heart size={11} color="#4ade80" /> HP +{item.hpBonus}
                   </span>
                 )}
                 {item.critBonus > 0 && (
                   <span className="stat-chip inline-ic">
                     <Zap size={11} color="#fbbf24" /> CRIT +{item.critBonus}%
+                  </span>
+                )}
+                {item.fixedStats &&
+                  Object.entries(item.fixedStats).map(([k, v]) => (
+                    <span key={`fix_${k}`} className="stat-chip">
+                      {k.toUpperCase()} +{v}
+                    </span>
+                  ))}
+                {item.randomStats &&
+                  Object.entries(item.randomStats).map(([k, v]) => (
+                    <span key={`rnd_${k}`} className="stat-chip" style={{ borderColor: '#38bdf8' }}>
+                      {k.toUpperCase()} +{v} (Rnd)
+                    </span>
+                  ))}
+                {item.imbuedStone && (
+                  <span
+                    className="stat-chip"
+                    style={{
+                      borderColor: ELEMENTAL_STONE_META[item.imbuedStone.element].color,
+                      color: ELEMENTAL_STONE_META[item.imbuedStone.element].color,
+                    }}
+                  >
+                    {ELEMENTAL_STONE_META[item.imbuedStone.element].nameTh} ({item.imbuedStone.usesLeft}/
+                    {item.imbuedStone.maxUses})
                   </span>
                 )}
               </div>
@@ -254,11 +302,23 @@ export const InventoryModal: React.FC<InventoryModalProps> = ({
                   <button
                     type="button"
                     className="btn xs accent"
-                    disabled={!inTown || item.enhanceLevel >= 10 || player.gold < cost}
-                    title={inTown ? `Success Rate: ${rate}%` : 'Return to Solhaven Sanctuary to enhance'}
+                    disabled={
+                      !inTown ||
+                      item.enhanceLevel >= MAX_ENHANCE_LEVEL ||
+                      player.gold < cost ||
+                      coresOwned < matCost
+                    }
+                    title={
+                      inTown
+                        ? `Max +${MAX_ENHANCE_LEVEL} • Rate: ${rate}% • Fail: -1 Lv (No break) • Needs ${matCost} Enhancement Core (Have ${coresOwned})`
+                        : 'Return to Solhaven Sanctuary to enhance'
+                    }
                     onClick={() => onEnhance(item.slot)}
                   >
-                    <Hammer size={12} /> +{item.enhanceLevel + 1} ({cost}G • {rate}%)
+                    <Hammer size={12} />{' '}
+                    {item.enhanceLevel >= MAX_ENHANCE_LEVEL
+                      ? `MAX (+${MAX_ENHANCE_LEVEL})`
+                      : `+${item.enhanceLevel + 1} (${cost}G • ${matCost} Core • ${rate}%)`}
                   </button>
                   <button type="button" className="btn xs subtle" onClick={() => onUnequip(item.slot)}>
                     Unequip
@@ -315,6 +375,8 @@ interface TownModalProps {
   onCraftRecipe: (recipe: ForgeRecipe) => void;
   onOpenInventory: () => void;
   onOpenQuests: () => void;
+  onOpenMarket?: () => void;
+  onOpenMine?: () => void;
 }
 
 export const TownModal: React.FC<TownModalProps> = ({
@@ -332,6 +394,8 @@ export const TownModal: React.FC<TownModalProps> = ({
   onCraftRecipe,
   onOpenInventory,
   onOpenQuests,
+  onOpenMarket,
+  onOpenMine,
 }) => {
   const [townTab, setTownTab] = useState<'services' | 'forge'>('services');
   const boxCost = Math.round(90 + player.level * 35);
@@ -427,8 +491,18 @@ export const TownModal: React.FC<TownModalProps> = ({
                 <Dices size={14} /> Open Relic Chest ({boxCost}G)
               </button>
               <button type="button" className="btn subtle full" onClick={onOpenInventory}>
-                <Hammer size={14} /> Enhance & Sell Gear
+                <Hammer size={14} /> Enhance (+5 Max) &amp; Sell Gear
               </button>
+              {onOpenMine && (
+                <button type="button" className="btn subtle full" onClick={onOpenMine}>
+                  <Gem size={14} /> Blacksmith Elemental Imbue &amp; Mine
+                </button>
+              )}
+              {onOpenMarket && (
+                <button type="button" className="btn subtle full" onClick={onOpenMarket}>
+                  <Coins size={14} /> Merchant NPC — Central Market
+                </button>
+              )}
               <button type="button" className="btn subtle full" onClick={onOpenQuests}>
                 <ScrollText size={14} /> Open Quest Board
               </button>
@@ -583,6 +657,7 @@ interface CharacterModalProps {
   player: PlayerState;
   onClose: () => void;
   onAllocateStat: (stat: keyof Stats) => void;
+  onResetStats?: () => void;
   onUpgradeSkill: (skillKey: string) => void;
 }
 
@@ -591,6 +666,7 @@ export const CharacterModal: React.FC<CharacterModalProps> = ({
   player,
   onClose,
   onAllocateStat,
+  onResetStats,
   onUpgradeSkill,
 }) => {
   const cls = CLASSES[player.classId];
@@ -638,18 +714,32 @@ export const CharacterModal: React.FC<CharacterModalProps> = ({
         <div className="hero-details-col">
           <div className="stat-panel">
             <h3>
-              Attributes
+              Attributes (Job Lv.{player.jobLevel ?? 1})
               {player.statPoints > 0 && (
                 <span className="points-badge">+{player.statPoints} pts</span>
+              )}
+              {onResetStats && (
+                <button
+                  type="button"
+                  className="btn xs subtle"
+                  style={{ marginLeft: 'auto' }}
+                  disabled={(player.materials['stat_reset_scroll'] ?? 0) < 1}
+                  onClick={onResetStats}
+                  title="Use Stat Reset Scroll to refund all allocated Status Points"
+                >
+                  Reset Stats ({player.materials['stat_reset_scroll'] ?? 0})
+                </button>
               )}
             </h3>
             <div className="stat-tile-grid">
               {(
                 [
                   ['str', 'STR', <Swords key="s" size={13} color="#f87171" />, '#f87171'],
-                  ['int', 'INT', <Sparkles key="i" size={13} color="#a78bfa" />, '#a78bfa'],
                   ['agi', 'AGI', <Zap key="a" size={13} color="#4ade80" />, '#4ade80'],
                   ['vit', 'VIT', <Heart key="v" size={13} color="#fbbf24" />, '#fbbf24'],
+                  ['int', 'INT', <Sparkles key="i" size={13} color="#38bdf8" />, '#38bdf8'],
+                  ['dex', 'DEX', <Compass key="d" size={13} color="#a78bfa" />, '#a78bfa'],
+                  ['luk', 'LUK', <Dices key="l" size={13} color="#f472b6" />, '#f472b6'],
                 ] as Array<[keyof Stats, string, React.ReactNode, string]>
               ).map(([key, label, icon, color]) => (
                 <div key={key} className="stat-tile">
@@ -658,13 +748,13 @@ export const CharacterModal: React.FC<CharacterModalProps> = ({
                       {icon} <strong>{label}</strong>
                     </span>
                     <span className="stat-num" style={{ color }}>
-                      {player.stats[key]}
+                      {player.stats[key] ?? 5}
                     </span>
                   </div>
                   <div className="stat-mini-bar">
                     <div
                       className="stat-mini-fill"
-                      style={{ width: `${Math.min(100, player.stats[key] * 3)}%`, background: color }}
+                      style={{ width: `${Math.min(100, (player.stats[key] ?? 5) * 3)}%`, background: color }}
                     />
                   </div>
                   {player.statPoints > 0 && (
@@ -807,14 +897,14 @@ export const CreateCharacterModal: React.FC<CreateCharacterModalProps> = ({
   onClose,
   onCreate,
 }) => {
-  const [name, setName] = useState('AetherHero');
+  const [name, setName] = useState('Aeneas');
   const [selectedClass, setSelectedClass] = useState<ClassId>('vanguard');
   const picked = CLASSES[selectedClass];
 
   return (
     <ModalDialog
       open={open}
-      title="Choose Your Lineage — Aetheria: Hex Realms"
+      title="Choose Your Hero — AENEAS: Beyond the Creeping Dusk"
       onClose={onClose}
       preventDismiss={!canCancel}
       maxWidth="780px"
@@ -878,9 +968,9 @@ export const CreateCharacterModal: React.FC<CreateCharacterModalProps> = ({
           <button
             type="button"
             className="btn primary"
-            onClick={() => onCreate(name.trim() || 'AetherHero', selectedClass)}
+            onClick={() => onCreate(name.trim() || 'Aeneas', selectedClass)}
           >
-            <Swords size={15} /> Enter Aetheria
+            <Swords size={15} /> Enter Ilyria
           </button>
         </div>
       </div>
@@ -939,7 +1029,7 @@ export const ZonePortalModal: React.FC<ZonePortalModalProps> = ({
                 </>
               ) : !allReady ? (
                 <>
-                  <Lock size={13} color="#f87171" /> Complete all 3 Ascension Gates below (each Dungeon takes {zoneReq.keysPerDungeon} Daily Boss Seal Key) to challenge {currentMeta.lastBossName}.
+                  <Lock size={13} color="#f87171" /> Complete all 4 Ascension Gates below (each Dungeon takes {zoneReq.keysPerDungeon} Daily Boss Seal Key) to challenge {currentMeta.lastBossName}.
                 </>
               ) : (
                 <>

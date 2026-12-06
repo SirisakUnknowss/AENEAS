@@ -153,7 +153,7 @@ export const BattleStage: React.FC<BattleStageProps> = ({
                 </>
               ) : monster.isBoss ? (
                 <>
-                  {' '}• <Crown size={11} color="#c084fc" /> BOSS
+                  {' '}• <Crown size={11} color="#e6c278" /> BOSS
                 </>
               ) : null}
             </div>

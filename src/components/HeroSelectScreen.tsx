@@ -53,7 +53,7 @@ export const HeroSelectScreen: React.FC<HeroSelectScreenProps> = ({
 }) => {
   const allClasses = Object.values(CLASSES);
   const [selectedId, setSelectedId] = useState<ClassId>('vanguard');
-  const [heroName, setHeroName] = useState('AetherHero');
+  const [heroName, setHeroName] = useState('Aeneas');
 
   const cls = CLASSES[selectedId];
 
@@ -68,8 +68,8 @@ export const HeroSelectScreen: React.FC<HeroSelectScreenProps> = ({
             <ArrowLeft size={15} /> Main Menu
           </button>
           <div className="select-title-block">
-            <h1>CHOOSE YOUR RADIANT CHAMPION</h1>
-            <p>12 Noble Heroes of Light — Humans, Elves, Dwarves, Angels, Druids &amp; Demigods</p>
+            <h1>CHOOSE YOUR TRAVELING HERO</h1>
+            <p>12 Steadfast Champions of Ilyria — Ordinary Courage Walking Beyond the Creeping Dusk</p>
           </div>
           <div style={{ width: 112 }} />
         </header>
@@ -192,7 +192,7 @@ export const HeroSelectScreen: React.FC<HeroSelectScreenProps> = ({
               <button
                 type="button"
                 className="fantasy-btn gold-primary"
-                onClick={() => onConfirm(heroName.trim() || 'AetherHero', selectedId)}
+                onClick={() => onConfirm(heroName.trim() || 'Aeneas', selectedId)}
               >
                 <Swords size={16} />
                 <span>BEGIN ADVENTURE</span>

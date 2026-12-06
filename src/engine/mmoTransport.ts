@@ -8,23 +8,23 @@ export interface MMOTransport {
 }
 
 const BOT_SEED: Array<{ name: string; classId: ClassId; level: number; pos: AxialCoord; color: string }> = [
-  { name: 'LyraVael', classId: 'arcanist', level: 8, pos: { q: -3, r: 1 }, color: '#a78bfa' },
+  { name: 'LyraVael', classId: 'arcanist', level: 8, pos: { q: -3, r: 1 }, color: '#38bdf8' },
   { name: 'KaelWind', classId: 'pathfinder', level: 4, pos: { q: 1, r: -2 }, color: '#4ade80' },
   { name: 'IronSol', classId: 'vanguard', level: 15, pos: { q: 4, r: 0 }, color: '#f87171' },
   { name: 'ThornForge', classId: 'runesmith', level: 11, pos: { q: -2, r: 3 }, color: '#fbbf24' },
-  { name: 'AshBlade', classId: 'vanguard', level: 21, pos: { q: 0, r: 6 }, color: '#fb7185' },
+  { name: 'AshBlade', classId: 'vanguard', level: 21, pos: { q: 0, r: 6 }, color: '#f97316' },
   { name: 'MiraStar', classId: 'arcanist', level: 3, pos: { q: -1, r: -1 }, color: '#38bdf8' },
 ];
 
 const CHAT_LINES = [
-  'LFM Crypt of Echoes dungeon! Need 1 Solari Vanguard tank.',
-  'Just pulled an Epic Greatsword from a Timber Wolf pack!',
-  'Careful in Sunscorch Wastes—Pharaoh Lich hits like a truck.',
-  'Buying Solar Crystals in Solhaven Sanctuary, whisper me!',
-  'Hit +6 enhancement on my Runic Warhammer!',
-  'Ignis, Obsidian Wyrm is up at (0, 8). Defeat him to unlock Zone 2!',
-  'The Astral Elf lore behind Warden of Echoes is so cool.',
-  'Tip: Unlock Waypoints so you can fast-travel straight to farming zones.',
+  'Just helped liberate Oakhaven Windmills—the wheat fields look so bright again!',
+  'LFM Crypt of Echoes dungeon! Need 1 Paladin or Tide Oracle.',
+  'Saffron Caravan Oasis is open for trade—great prices on Solar Crystals!',
+  'Nothing beats resting at Emberstone Thermal Baths after a long expedition.',
+  'Hit +6 enhancement on my Runic Warhammer at Solhaven Forge!',
+  'Ignis waits at (0, 8). Relight the First Dawnfire to open Horizon 2!',
+  'Remember to visit all 12 ancient towns across Ilyria—every town blessing stacks!',
+  'Tip: Liberated towns become instant Fast-Travel waypoints too.',
 ];
 
 export class SimulatedMMOTransport implements MMOTransport {
@@ -53,7 +53,7 @@ export class SimulatedMMOTransport implements MMOTransport {
       id: `sys_welcome_${Date.now()}`,
       sender: 'SYSTEM',
       channel: 'system',
-      text: 'Welcome to Aetheria: Hex Realms! 6 adventurers are currently exploring this realm.',
+      text: 'Welcome to AENEAS — Beyond the Creeping Dusk! 6 fellow travelers are exploring Ilyria.',
       timestamp: Date.now(),
     });
 

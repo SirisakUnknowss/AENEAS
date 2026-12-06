@@ -1,8 +1,14 @@
-# AETHERIA: HEX REALMS — WORLD BIBLE
+# AENEAS — BEYOND THE CREEPING DUSK (WORLD BIBLE)
 
-See the full formatted World Bible in the conversation artifact, or read below for the canonical lore reference of **Aetheria: Hex Realms**:
+Canonical world lore and thematic guide for **AENEAS — Beyond the Creeping Dusk**, set across the sunlit ancient continent of **Ilyria**.
 
-- **Theme:** Mythic Shattered-World High Fantasy (Gilded Iron, Burnished Gold, Sun-Scorched Stone, Ash & Emerald — inspired by *Elden Ring*, *Baldur's Gate 3*, *FFXIV*, and *The Witcher 3*).
-- **Core Cataclysm:** *The Night of the Seventh Crack (The Hex Shattering)* — triggered when Pharaoh Khem-Ra (now the **Pharaoh Lich**) betrayed the Khaz-Aether Dwarves to siphon immortality from the Aether Core, opening the Endless Rift for **Malakor, the Void Sovereign** to corrupt **Ignis, the Obsidian Wyrm**.
-- **7 Playable Lineages & Elements:** Solari Human (*Vanguard / Solar*), Astral Elf (*Arcanist / Frost*), Sylvan Kin (*Pathfinder / Gale*), Khaz-Aether Dwarf (*Runesmith / Earth*), Cinderkin Draconian (*Pyromancer / Flame*), Tideborn Merfolk (*Tidecaller / Tide*), Duskborn (*Shadowblade / Shadow*).
-- **Diegetic Systems:** Hex Tiles = fractured *Hexagonal Lattice* plates; Waypoints = *Hex-Anchors*; 1,000 Chronicle Cards = *Aether Memory Plates* restoring lost world memories as permanent passive power; Endless Zones = parallel *Echo Realms* beyond the First Seal.
+## Core Vision & Spirit
+- **Name:** **AENEAS** — inspired by the classical hero who led ordinary townsfolk through encroaching darkness to rebuild thriving cities beneath a new dawn.
+- **Tone & Atmosphere:** The bittersweet warmth and camaraderie of a traveling fellowship (*Frieren* / Himmel's party) combined with the lively town-square charm of *Ragnarok Online*. The protagonist is an ordinary traveler who refuses to surrender to the **Creeping Dusk**, gathering steadfast companions and restoring 12 ancient towns across six sunlit regions.
+- **Visual Direction:** Radiant Emerald, Sunlit Gold, Warm Parchment, and Forged Bronze — painterly fantasy brushwork with zero purple tones and zero vector/emoji icons.
+
+## The Creeping Dusk & The 12 Ancient Towns
+- **The Threat:** A slow, encroaching shadow called the **Creeping Dusk** began seeping from the southern **Obsidian Caldera** after the ancient Dawn Beacons dimmed across **Ilyria**. Rather than shattering the world overnight, it dims roads, silences market squares, and twists wild creatures until entire towns close their gates.
+- **The Journey:** Starting from **Solhaven Sanctuary**, ordinary heroes and their party journey across **Emerald Plains**, **Whispering Mire**, **Frostspire Tundra**, **Shattered Coast & Sea**, **Sunscorch Wastes**, and **Obsidian Caldera** — liberating **12 Ancient Towns** so their lanterns relight, markets reopen, and people prosper once more.
+- **The 12 Radiant Champions:** Twelve noble paths — humans, elves, dwarves, angels, druids, and demigods — who walk beside ordinary villagers rather than above them.
+- **Diegetic Systems:** Hex Tiles = charted parchment plates of Ilyria; Waypoints = Sun-Anchors; 12 Settlements = Ancient Towns evolving from *Dusk-Shrouded* to *Radiant & Prosperous*; 1,000 Chronicle Cards = *Dawnlight Chronicles* preserving the memories of Ilyria's heroes, townsfolk, and trials.

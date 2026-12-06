@@ -1,6 +1,7 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
-import { CloudFog, Compass, Gem, Swords } from './GameIcons';
+import { CloudFog, Compass, Gem, Sun, Swords } from './GameIcons';
 import { CLASS_AVATAR, MAP_FEATURE_ART, MONSTER_ART, TILE_ART, UI_ART, WORLD_MAP_ART } from '../data/artAssets';
+import { SETTLEMENT_BY_ID } from '../data/settlementData';
 import {
   BIOME_META,
   CLASSES,
@@ -294,6 +295,7 @@ export const HexMapCanvas: React.FC<HexMapCanvasProps> = ({
 
       const pulse = 0.5 + 0.5 * Math.sin(now / 360);
       const nowMs = Date.now();
+      const liberatedIds = new Set(player.liberatedSettlements?.[player.currentZone] ?? []);
 
       // PASS 1: Render 3D Extruded Beveled Hex Slabs in Y-sorted order
       for (const tile of sortedTiles) {
@@ -327,17 +329,22 @@ export const HexMapCanvas: React.FC<HexMapCanvasProps> = ({
         ctx.fill();
         ctx.clip();
 
-        // Render Seamless Jigsaw Piece of the Aetheria World Map!
-        // - Visited hexes: Full vibrant crystal-clear color
+        // Render Seamless Jigsaw Piece of the Hand-Painted Ilyria World Map!
+        // - Visited hexes or Liberated towns: Full vibrant crystal-clear color
         // - Discovered (unvisited) hexes: Muted grayscale teaser
         const worldMapImg = getLoadedImage(WORLD_MAP_ART);
-        const isVisited = Boolean(tile.visited || tile.biome === 'town');
-        const WORLD_HALF = 720;
+        const isLiberatedSettlement =
+          tile.feature === 'settlement' && Boolean(tile.settlementId && liberatedIds.has(tile.settlementId));
+        const isShroudedSettlement = tile.feature === 'settlement' && !isLiberatedSettlement;
+        const isVisited = Boolean(tile.visited || tile.biome === 'town' || isLiberatedSettlement);
+        const WORLD_HALF = 660;
 
         if (worldMapImg) {
           ctx.save();
-          if (!isVisited) {
-            ctx.filter = 'grayscale(90%) brightness(0.84) contrast(0.92)';
+          if (isShroudedSettlement) {
+            ctx.filter = 'grayscale(75%) brightness(0.68) contrast(1.05)';
+          } else if (!isVisited) {
+            ctx.filter = 'grayscale(88%) brightness(0.84) contrast(0.94)';
           }
           // Draw the continuous World Map aligned to world coordinates so every hex connects like a jigsaw!
           const elevShift = liftY - y;
@@ -350,7 +357,15 @@ export const HexMapCanvas: React.FC<HexMapCanvasProps> = ({
           );
           ctx.restore();
 
-          if (!isVisited) {
+          if (isShroudedSettlement) {
+            // Creeping Dusk slate-charcoal veil over unliberated ancient towns (zero purple)
+            ctx.fillStyle = 'rgba(26, 32, 38, 0.42)';
+            ctx.fillRect(x - HEX_SIZE, liftY - HEX_SIZE, HEX_SIZE * 2, HEX_SIZE * 2);
+          } else if (isLiberatedSettlement) {
+            // Warm sunlit golden aura over liberated radiant towns
+            ctx.fillStyle = 'rgba(250, 204, 21, 0.14)';
+            ctx.fillRect(x - HEX_SIZE, liftY - HEX_SIZE, HEX_SIZE * 2, HEX_SIZE * 2);
+          } else if (!isVisited) {
             // Subtle cool-sepia mist glaze on unstepped hexes so visited vs unvisited is unmistakably clear
             ctx.fillStyle = 'rgba(42, 46, 52, 0.24)';
             ctx.fillRect(x - HEX_SIZE, liftY - HEX_SIZE, HEX_SIZE * 2, HEX_SIZE * 2);
@@ -405,42 +420,7 @@ export const HexMapCanvas: React.FC<HexMapCanvasProps> = ({
         }
       }
 
-      // PASS 2: Flowing Painted Aether River across discovered tiles
-      const riverPath: AxialCoord[] = [
-        { q: 0, r: -6 },
-        { q: 0, r: -4 },
-        { q: 1, r: -3 },
-        { q: 0, r: -1 },
-        { q: -1, r: 1 },
-        { q: -2, r: 3 },
-        { q: -3, r: 5 },
-      ];
-      ctx.save();
-      ctx.lineCap = 'round';
-      ctx.lineJoin = 'round';
-      for (let i = 0; i < riverPath.length - 1; i++) {
-        const a = tiles[`${riverPath[i].q},${riverPath[i].r}`];
-        const b = tiles[`${riverPath[i + 1].q},${riverPath[i + 1].r}`];
-        if (!a?.discovered || !b?.discovered) continue;
-        const pa = axialToPixel(a.q, a.r, HEX_SIZE);
-        const pb = axialToPixel(b.q, b.r, HEX_SIZE);
-        ctx.strokeStyle = 'rgba(30, 96, 132, 0.55)';
-        ctx.lineWidth = 8.5;
-        ctx.beginPath();
-        ctx.moveTo(pa.x, pa.y - 2);
-        ctx.lineTo(pb.x, pb.y - 2);
-        ctx.stroke();
-
-        ctx.strokeStyle = 'rgba(186, 230, 253, 0.72)';
-        ctx.lineWidth = 3.5;
-        ctx.beginPath();
-        ctx.moveTo(pa.x, pa.y - 2);
-        ctx.lineTo(pb.x, pb.y - 2);
-        ctx.stroke();
-      }
-      ctx.restore();
-
-      // PASS 3: Landmarks, Town Label, Monsters, Bosses & Resources
+      // PASS 2: Landmarks, Ancient Settlements, Town Label, Monsters, Bosses & Resources
       for (const tile of sortedTiles) {
         if (!tile.discovered) continue;
         const { x, y } = axialToPixel(tile.q, tile.r, HEX_SIZE);
@@ -459,6 +439,46 @@ export const HexMapCanvas: React.FC<HexMapCanvasProps> = ({
           ctx.textBaseline = 'middle';
           ctx.fillStyle = '#f6e7c8';
           ctx.fillText('SOLHAVEN', x, liftY + 21);
+        } else if (tile.feature === 'settlement' && tile.settlementId) {
+          const st = SETTLEMENT_BY_ID[tile.settlementId];
+          const liberated = liberatedIds.has(tile.settlementId);
+          const townImg = getLoadedImage(
+            liberated ? MAP_FEATURE_ART.settlementRadiant : MAP_FEATURE_ART.settlementShrouded
+          );
+
+          // Radiant dawn halo for liberated towns; subtle dusk pulse ring for shrouded towns
+          ctx.beginPath();
+          ctx.arc(x, liftY - 4, (liberated ? 18 : 17) + pulse * 2.5, 0, Math.PI * 2);
+          ctx.strokeStyle = liberated
+            ? `rgba(234, 179, 8, ${0.45 + pulse * 0.4})`
+            : `rgba(148, 163, 184, ${0.35 + pulse * 0.3})`;
+          ctx.lineWidth = liberated ? 2.4 : 1.8;
+          ctx.stroke();
+
+          if (townImg) {
+            drawCircularPortrait(
+              ctx,
+              townImg,
+              x,
+              liftY - 4,
+              15.5,
+              liberated ? '#e6c278' : '#64748b',
+              2.5
+            );
+          }
+
+          const labelText = st?.shortName ?? 'TOWN';
+          const boxW = Math.max(48, labelText.length * 6.2 + 10);
+          ctx.fillStyle = liberated ? 'rgba(20, 62, 42, 0.94)' : 'rgba(30, 36, 42, 0.94)';
+          ctx.fillRect(x - boxW / 2, liftY + 11, boxW, 13);
+          ctx.strokeStyle = liberated ? '#e6c278' : '#94a3b8';
+          ctx.lineWidth = 1;
+          ctx.strokeRect(x - boxW / 2, liftY + 11, boxW, 13);
+          ctx.font = '700 7.6px "Cinzel", serif';
+          ctx.textAlign = 'center';
+          ctx.textBaseline = 'middle';
+          ctx.fillStyle = liberated ? '#fef08a' : '#cbd5e1';
+          ctx.fillText(labelText, x, liftY + 17.5);
         } else if (tile.feature === 'waypoint') {
           const wpImg = getLoadedImage(MAP_FEATURE_ART.waypoint);
           if (wpImg) {
@@ -669,9 +689,17 @@ export const HexMapCanvas: React.FC<HexMapCanvasProps> = ({
     }
   };
 
-  const hoveredMonster = hoveredTile?.monsterId
-    ? scaleMonsterForZone(MONSTERS[hoveredTile.monsterId], player.currentZone)
+  const hoveredSettlement = hoveredTile?.settlementId
+    ? SETTLEMENT_BY_ID[hoveredTile.settlementId]
     : null;
+  const hoveredSettlementLiberated = Boolean(
+    hoveredSettlement &&
+      (player.liberatedSettlements?.[player.currentZone] ?? []).includes(hoveredSettlement.id)
+  );
+  const hoveredMonster =
+    hoveredTile?.monsterId && hoveredTile.feature !== 'settlement'
+      ? scaleMonsterForZone(MONSTERS[hoveredTile.monsterId], player.currentZone)
+      : null;
   const hoveredResource = hoveredTile?.resourceId ? RESOURCE_TEMPLATES[hoveredTile.resourceId] : null;
   const distToHover = hoveredTile
     ? hexDistance(player.pos, { q: hoveredTile.q, r: hoveredTile.r } as AxialCoord)
@@ -747,6 +775,14 @@ export const HexMapCanvas: React.FC<HexMapCanvasProps> = ({
               <div className="tt-sub">
                 {BIOME_META[hoveredTile.biome].name} • ({hoveredTile.q}, {hoveredTile.r}) • {distToHover} hex away
               </div>
+              {hoveredSettlement && (
+                <div className={`tt-badge ${hoveredSettlementLiberated ? 'resource' : 'danger'} inline-ic`}>
+                  {hoveredSettlementLiberated ? <Sun size={13} /> : <CloudFog size={13} />}
+                  {hoveredSettlementLiberated
+                    ? `Liberated ${hoveredSettlement.category} (${hoveredSettlement.blessingDesc})`
+                    : `Shrouded in Dusk (Lv.${hoveredSettlement.level + (player.currentZone - 1) * 25}) — Liberate to restore!`}
+                </div>
+              )}
               {hoveredTile.feature === 'landmark' && (
                 <div className="tt-badge resource inline-ic">
                   <Compass size={13} /> {hoveredTile.landmarkDiscovered ? 'Discovered Landmark' : 'Undiscovered Landmark (+EXP & Gold!)'}

@@ -22,10 +22,12 @@ export const ChronicleModal: React.FC<ChronicleModalProps> = ({
   const [tab, setTab] = useState<'acts' | 'lineage'>('acts');
   const cls = CLASSES[player.classId];
 
-  // Determine which biomes the player has discovered
+  // Determine which biomes the player has visited/explored (exclude pre-revealed world boss beacon)
   const discoveredBiomes = new Set<BiomeType>();
   for (const t of Object.values(tiles)) {
-    if (t.discovered) discoveredBiomes.add(t.biome);
+    if (t.visited || (t.discovered && t.biome === 'plains')) {
+      discoveredBiomes.add(t.biome);
+    }
   }
   const unlockedActsCount = WORLD_CHRONICLE_ACTS.filter((a) =>
     discoveredBiomes.has(a.unlockBiome)
@@ -34,7 +36,7 @@ export const ChronicleModal: React.FC<ChronicleModalProps> = ({
   return (
     <ModalDialog
       open={open}
-      title={`World Chronicle — Aetheria Lore (${unlockedActsCount}/${WORLD_CHRONICLE_ACTS.length} Acts)`}
+      title={`World Chronicle — Ilyria & The Creeping Dusk (${unlockedActsCount}/${WORLD_CHRONICLE_ACTS.length} Acts)`}
       onClose={onClose}
       maxWidth="780px"
     >
@@ -63,18 +65,19 @@ export const ChronicleModal: React.FC<ChronicleModalProps> = ({
 
       {tab === 'acts' ? (
         <div className="chronicle-list">
-          {/* Prologue: The Night of the Seventh Crack */}
+          {/* Prologue: Beyond the Creeping Dusk */}
           <div className="chronicle-prologue">
             <div className="chronicle-act-head">
               <span className="quest-tag main">PROLOGUE</span>
-              <strong>The Night of the Seventh Crack (The Hex Shattering)</strong>
+              <strong>The Creeping Dusk &amp; The Promise of Aeneas</strong>
             </div>
             <p className="lore-text">
-              Before the Shattering, seven lineages forged the <strong>Hexagonal Lattice</strong> to anchor
-              the Aether Core beneath Solhaven Sanctuary. When Pharaoh Khem-Ra betrayed the Khaz-Aether
-              Dwarves to siphon immortality from the Core, the Endless Rift tore open—allowing Void
-              Sovereign Malakor to corrupt the draconic Warden <strong>Ignis</strong>. In his final act of
-              sanity, Ignis fractured the continent into geometric Hex Realms to seal the breach.
+              For generations, twelve vibrant towns linked the six regions of <strong>Ilyria</strong> by trade
+              roads, aqueducts, and mountain passes, all anchored by the warm light of{' '}
+              <strong>Solhaven Sanctuary</strong>. When the <strong>Creeping Dusk</strong> seeped northward from
+              the Obsidian Caldera and dimmed the ancient Dawn Beacons, townsfolk barred their gates and waited
+              in twilight. Like the legendary Aeneas who refused to abandon his people to the dark, ordinary
+              travelers now step onto the road together—relighting one town at a time until morning returns.
             </p>
           </div>
 

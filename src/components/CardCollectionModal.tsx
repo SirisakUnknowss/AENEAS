@@ -508,10 +508,10 @@ export const CardCollectionModal: React.FC<CardCollectionModalProps> = ({
             <div className="gacha-hero-banner">
               <div>
                 <h2 className="inline-ic">
-                  <Sparkles size={17} color="#fbbf24" /> Gacha Banner: 1,000 Chronicles of Aetheria
+                  <Sparkles size={17} color="#fbbf24" /> Gacha Banner: 1,000 Dawnlight Chronicles of Ilyria
                 </h2>
                 <p className="muted small">
-                  Collect all 1,000 Full-Art TCG cards across 10 Expansions for permanent passive bonuses! Duplicates raise Star Rank up to ★5 • Rates: UR 3% / SSR 11% / SR 28% / R 58%
+                  Collect all 1,000 Full-Art TCG cards across 10 Expansions for permanent passive bonuses! Duplicates raise Star Rank up to Rank 5 • Rates: UR 3% / SSR 11% / SR 28% / R 58%
                 </p>
               </div>
               <div className="gacha-wallet">
@@ -587,9 +587,9 @@ export const CardCollectionModal: React.FC<CardCollectionModalProps> = ({
                           {res.isNew ? (
                             <span className="pull-badge new">NEW!</span>
                           ) : res.leveledStar ? (
-                            <span className="pull-badge star">★ UP!</span>
+                            <span className="pull-badge star">STAR UP!</span>
                           ) : (
-                            <span className="pull-badge dup">★{res.stars}</span>
+                            <span className="pull-badge dup">R{res.stars}</span>
                           )}
                         </div>
                         <div className="tcg-bottom-scrim compact">
@@ -720,7 +720,7 @@ export const CardCollectionModal: React.FC<CardCollectionModalProps> = ({
                       </div>
                       <div className="muted small">
                         {owned
-                          ? `Owned: ${count} ${nextReq ? `(${nextReq - count} more for ★${stars + 1})` : '(MAX ★5)'}`
+                          ? `Owned: ${count} ${nextReq ? `(${nextReq - count} more for Rank ${stars + 1})` : '(MAX Rank 5)'}`
                           : 'Locked — Collect to activate passive stats'}
                       </div>
                     </div>

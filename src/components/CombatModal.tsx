@@ -5,7 +5,9 @@ import {
   Droplet,
   FlaskConical,
   Footprints,
+  Gift,
   Layers,
+  Lock,
   Skull,
   Sparkles,
   Swords,
@@ -14,6 +16,7 @@ import {
 import { getItemImage, MONSTER_ART } from '../data/artAssets';
 import { CARD_TIER_META } from '../data/cardData';
 import { getBossIntro } from '../data/loreData';
+import { SETTLEMENT_BY_ID } from '../data/settlementData';
 import { CLASSES, RARITY_META } from '../data/worldData';
 import { getActiveSkillRank, getScaledSkill } from '../engine/gameLogic';
 import { CombatState, PlayerState, Skill } from '../types/game';
@@ -31,6 +34,8 @@ interface CombatModalProps {
   onToggleAuto: () => void;
   onFlee: () => void;
   onClose: () => void;
+  isDungeon?: boolean;
+  onOpenStorage?: () => void;
 }
 
 export const CombatModal: React.FC<CombatModalProps> = ({
@@ -42,9 +47,21 @@ export const CombatModal: React.FC<CombatModalProps> = ({
   onToggleAuto,
   onFlee,
   onClose,
+  isDungeon = false,
+  onOpenStorage,
 }) => {
   const cls = CLASSES[player.classId];
-  const bossIntro = combat ? getBossIntro(combat.monster.id, player.classId, player.currentZone) : null;
+  const settlementIntro = combat?.liberationSettlementId
+    ? SETTLEMENT_BY_ID[combat.liberationSettlementId]
+    : null;
+  const bossIntro = combat
+    ? settlementIntro
+      ? {
+          epithet: `${settlementIntro.guardianTitle} — ${settlementIntro.name}`,
+          quote: settlementIntro.guardianQuote,
+        }
+      : getBossIntro(combat.monster.id, player.classId, player.currentZone)
+    : null;
   const [introDismissedKey, setIntroDismissedKey] = useState<string | null>(null);
   const showBossIntro = Boolean(
     combat &&
@@ -213,6 +230,22 @@ export const CombatModal: React.FC<CombatModalProps> = ({
               >
                 <Bot size={14} /> Auto-Battle: {combat.autoBattle ? 'ON' : 'OFF'}
               </button>
+              {onOpenStorage && (
+                <button
+                  type="button"
+                  className="btn subtle"
+                  disabled={isDungeon}
+                  title={
+                    isDungeon
+                      ? 'Personal Storage cannot be opened inside Dungeons'
+                      : 'Open Personal Storage (allowed during normal map combat)'
+                  }
+                  onClick={onOpenStorage}
+                >
+                  {isDungeon ? <Lock size={14} /> : <Gift size={14} />}{' '}
+                  {isDungeon ? 'Storage (Locked)' : 'Storage'}
+                </button>
+              )}
               <button
                 type="button"
                 className="btn danger-outline"
@@ -233,8 +266,20 @@ export const CombatModal: React.FC<CombatModalProps> = ({
                 <div className="reward-stats">
                   <span>+{combat.rewards.exp} EXP</span>
                   <span>+{combat.rewards.gold} Gold</span>
+                  {(combat.rewards.enhanceCores ?? 0) > 0 && (
+                    <span style={{ color: '#fbbf24' }}>+{combat.rewards.enhanceCores} Enhancement Core</span>
+                  )}
                   {combat.rewards.leveledUp && <span className="lvl-up-tag">LEVEL UP!</span>}
                 </div>
+                {combat.rewards.liberatedTownName && (
+                  <div className="reward-item" style={{ borderColor: '#eab308', background: 'rgba(20, 83, 45, 0.35)' }}>
+                    <span className="reward-item-left">
+                      <Sparkles size={15} color="#fde047" />
+                      <strong>TOWN LIBERATED: {combat.rewards.liberatedTownName} shines in morning light!</strong>
+                    </span>
+                    <span style={{ color: '#fde047', fontWeight: 700 }}>RADIANT</span>
+                  </div>
+                )}
                 {combat.rewards.item && (
                   <div
                     className="reward-item"
@@ -287,9 +332,11 @@ export const CombatModal: React.FC<CombatModalProps> = ({
             {combat.outcome === 'defeat' && (
               <div className="reward-box defeat">
                 <div className="reward-title inline-ic">
-                  <Skull size={18} color="#f87171" /> Defeated — Returned to Solhaven
+                  <Skull size={18} color="#f87171" /> Defeated — Auto-Respawned at Solhaven Sanctuary
                 </div>
-                <p>Rest at the Dawnlight Inn, enhance your gear, or stock up on potions and try again!</p>
+                <p>
+                  Lost 1% EXP of current level (no de-level, no gold or item loss). Respawned immediately with 100% HP &amp; MP (no invulnerability window).
+                </p>
               </div>
             )}
             <button type="button" className="btn primary full" onClick={onClose} autoFocus>

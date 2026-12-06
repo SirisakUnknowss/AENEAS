@@ -2,11 +2,15 @@ import {
   BiomeType,
   ClassDefinition,
   ClassId,
+  ElementalStone,
   EquipSlot,
   Item,
   MonsterTemplate,
   QuestDefinition,
   Rarity,
+  Stats,
+  StoneElement,
+  StoneRarity,
 } from '../types/game';
 
 export const BIOME_META: Record<
@@ -24,11 +28,11 @@ export const BIOME_META: Record<
   town: {
     name: 'Solhaven Sanctuary',
     nameTh: 'Solhaven Sanctuary',
-    levelRange: 'Safe Zone',
+    levelRange: 'Safe Haven',
     fill: '#d9c598',
     stroke: '#8a6b36',
     accent: '#c99c46',
-    description: 'The last bastion of the seven lineages. Rest for free, trade gear, enhance weapons, and accept bounties.',
+    description: 'The sunlit hearth-city at the heart of Ilyria. Rest for free, gather companions, forge gear, and set out to liberate the 12 ancient towns.',
   },
   plains: {
     name: 'Emerald Plains',
@@ -37,7 +41,7 @@ export const BIOME_META: Record<
     fill: '#b9ca8c',
     stroke: '#6c8745',
     accent: '#4d7c3f',
-    description: 'Rolling green meadows crossed by clear rivers and old trade roads—homeland of the Sylvan Kin.',
+    description: 'Rolling green meadows, golden wheat fields, and old trade roads home to Oakhaven Windmills and Aurelia Trade Quarter.',
   },
   forest: {
     name: 'Whispering Mire',
@@ -46,7 +50,7 @@ export const BIOME_META: Record<
     fill: '#7e9c7c',
     stroke: '#3f5f46',
     accent: '#2f6f4e',
-    description: 'Dense pine canopies and haunted elven marshlands hiding the ancient Crypt of Echoes.',
+    description: 'Deep pine canopies and mossy groves sheltering Timberfall Village, the Verdant Apothecary Shrine, and the Crypt of Echoes.',
   },
   tundra: {
     name: 'Frostspire Tundra',
@@ -55,7 +59,7 @@ export const BIOME_META: Record<
     fill: '#d8e6ea',
     stroke: '#7da1b2',
     accent: '#38bdf8',
-    description: 'Snow-swept northern glaciers, frozen pine ridges, and the frostbound Dungeon: Hall of Rime.',
+    description: 'Snow-swept northern glaciers and frozen lakes home to Frosthook Fishing Hamlet, the Starlight Archive, and the Hall of Rime.',
   },
   coast: {
     name: 'Shattered Coast & Sea',
@@ -64,7 +68,7 @@ export const BIOME_META: Record<
     fill: '#89b9c6',
     stroke: '#3e7789',
     accent: '#0284c7',
-    description: 'Turquoise shallows, wave-carved reefs, sunken galleons, and the Abyssal Reef guarded by the Kraken.',
+    description: 'Sparkling turquoise coves and wave-carved reefs guarding Sapphire Harbor, Aqueduct Bastion, and the Abyssal Reef.',
   },
   desert: {
     name: 'Sunscorch Wastes',
@@ -73,7 +77,7 @@ export const BIOME_META: Record<
     fill: '#dfc287',
     stroke: '#a67b3c',
     accent: '#d97706',
-    description: 'Golden dunes, mirage oases, and buried obelisks of the fallen Sun Dynasty.',
+    description: 'Golden dunes, caravan trade trails, Saffron Oasis, Sunvein Quarry, and the buried Sunken Obelisk.',
   },
   volcano: {
     name: 'Obsidian Caldera',
@@ -82,7 +86,7 @@ export const BIOME_META: Record<
     fill: '#75544d',
     stroke: '#a83c2c',
     accent: '#dc2626',
-    description: 'Jagged basalt cliffs and molten lava fissures where Ignis the Obsidian Wyrm guards the Endless Rift.',
+    description: 'Basalt forge ridges and warm mineral springs hosting Cinderhearth Smiths, Emberstone Thermal Baths, and Ignis’s vigil.',
   },
 };
 
@@ -112,10 +116,10 @@ export const CLASSES: Record<ClassId, ClassDefinition> = {
     backstory:
       'Noble knights sworn beneath the sunlit banners of Solhaven, Solari Paladins wield sacred dawnlight and gilded steel to defend every realm from darkness.',
     worldConnection:
-      'Sworn to honor Grandmaster Aether Vanguard (#0011) and restore peace across the seven kingdoms of Aetheria.',
+      'Sworn to honor the legacy of Aeneas’s fellowship and restore sunlit peace to all 12 towns across Ilyria.',
     color: '#d97706',
     icon: '',
-    baseStats: { str: 10, int: 4, agi: 6, vit: 12 },
+    baseStats: { str: 10, int: 4, agi: 6, vit: 12, dex: 7, luk: 5 },
     baseHp: 145,
     baseMp: 50,
     skills: [
@@ -173,7 +177,7 @@ export const CLASSES: Record<ClassId, ClassDefinition> = {
       'Journeys to purify the Whispering Mire, free the Warden of Echoes (#0008), and heal the ancient Cursed Treants (#0005).',
     color: '#0284c7',
     icon: '',
-    baseStats: { str: 4, int: 13, agi: 7, vit: 8 },
+    baseStats: { str: 4, int: 13, agi: 7, vit: 8, dex: 8, luk: 6 },
     baseHp: 105,
     baseMp: 105,
     skills: [
@@ -231,7 +235,7 @@ export const CLASSES: Record<ClassId, ClassDefinition> = {
       'Calms the Aether-maddened Timber Wolves (#0002) and drives Goblin Raiders (#0003) out of the verdant meadows.',
     color: '#16a34a',
     icon: '',
-    baseStats: { str: 7, int: 5, agi: 13, vit: 7 },
+    baseStats: { str: 7, int: 5, agi: 13, vit: 7, dex: 12, luk: 8 },
     baseHp: 115,
     baseMp: 70,
     skills: [
@@ -290,7 +294,7 @@ export const CLASSES: Record<ClassId, ClassDefinition> = {
       'Forged the sacred hammers capable of breaking the Pharaoh Lich’s (#0009) curse and shattering the obsidian scales of Ignis (#0012).',
     color: '#b45309',
     icon: '',
-    baseStats: { str: 9, int: 9, agi: 5, vit: 9 },
+    baseStats: { str: 9, int: 9, agi: 5, vit: 9, dex: 8, luk: 7 },
     baseHp: 128,
     baseMp: 85,
     skills: [
@@ -347,7 +351,7 @@ export const CLASSES: Record<ClassId, ClassDefinition> = {
       'Sworn to cleanse the volcanic corruption of Ignis (#0012) and banish rogue Magma Drakes (#0010) from the southern skies.',
     color: '#ea580c',
     icon: '',
-    baseStats: { str: 8, int: 12, agi: 6, vit: 6 },
+    baseStats: { str: 8, int: 12, agi: 6, vit: 6, dex: 8, luk: 6 },
     baseHp: 112,
     baseMp: 95,
     skills: [
@@ -403,10 +407,10 @@ export const CLASSES: Record<ClassId, ClassDefinition> = {
     backstory:
       'Serene Sea Elf priestesses of the sunlit Pearl Sanctuary who bless voyages with calm seas and heal wounded heroes with luminous ocean waters.',
     worldConnection:
-      'Journeys inland to calm the Shattered Coast, quench the Sunscorch Wastes, and restore harmony to Aetheria’s waters.',
+      'Journeys inland to reopen Sapphire Harbor, soothe the Sunscorch Wastes, and restore harmony to Ilyria’s waters.',
     color: '#0284c7',
     icon: '',
-    baseStats: { str: 5, int: 11, agi: 6, vit: 10 },
+    baseStats: { str: 5, int: 11, agi: 6, vit: 10, dex: 7, luk: 7 },
     baseHp: 132,
     baseMp: 95,
     skills: [
@@ -464,7 +468,7 @@ export const CLASSES: Record<ClassId, ClassDefinition> = {
       'Answers Solhaven’s call to shatter the Pharaoh Lich’s (#0009) curse and challenge Void Sovereign Malakor in the Endless Realms.',
     color: '#eab308',
     icon: '',
-    baseStats: { str: 9, int: 5, agi: 12, vit: 6 },
+    baseStats: { str: 9, int: 5, agi: 12, vit: 6, dex: 11, luk: 9 },
     baseHp: 108,
     baseMp: 75,
     skills: [
@@ -522,7 +526,7 @@ export const CLASSES: Record<ClassId, ClassDefinition> = {
       'Answers the cry of the Cursed Treants (#0005), vowing to lift the corruption from the Whispering Mire.',
     color: '#15803d',
     icon: '',
-    baseStats: { str: 6, int: 11, agi: 6, vit: 11 },
+    baseStats: { str: 6, int: 11, agi: 6, vit: 11, dex: 7, luk: 6 },
     baseHp: 138,
     baseMp: 95,
     skills: [
@@ -580,7 +584,7 @@ export const CLASSES: Record<ClassId, ClassDefinition> = {
       'Trains beside the Solhaven Paladins to guard mountain passes against Frostspire beasts and desert raiders.',
     color: '#f59e0b',
     icon: '',
-    baseStats: { str: 10, int: 6, agi: 11, vit: 8 },
+    baseStats: { str: 10, int: 6, agi: 11, vit: 8, dex: 9, luk: 7 },
     baseHp: 126,
     baseMp: 75,
     skills: [
@@ -636,10 +640,10 @@ export const CLASSES: Record<ClassId, ClassDefinition> = {
     backstory:
       'Benevolent white-bearded elders who carry the First Lantern of Solhaven, illuminating forgotten paths and accelerating the growth of Radiant heroes.',
     worldConnection:
-      'Holds the oldest chronicles of Aetheria and guides the alliance toward the sealed truth behind the Endless Rift.',
+      'Guards the oldest chronicles of Ilyria and guides ordinary travelers toward the First Dawnfire beyond the Creeping Dusk.',
     color: '#38bdf8',
     icon: '',
-    baseStats: { str: 4, int: 14, agi: 6, vit: 8 },
+    baseStats: { str: 4, int: 14, agi: 6, vit: 8, dex: 9, luk: 7 },
     baseHp: 108,
     baseMp: 115,
     skills: [
@@ -692,12 +696,12 @@ export const CLASSES: Record<ClassId, ClassDefinition> = {
     homeland: 'Cloudcrest Citadel',
     role: 'Sky Knight / First-Strike',
     backstory:
-      'Fearless silver-armored Sky Lancers who patrol the sunlit heavens above Aetheria, diving like falcons to spearhead every heroic charge.',
+      'Fearless silver-armored Sky Lancers who patrol the sunlit skies above Ilyria, watching over caravan roads and diving to aid besieged towns.',
     worldConnection:
       'Scouts the Shattered Coast and Sunscorch Wastes from above, guiding the Radiant Alliance to hidden landmarks.',
     color: '#0ea5e9',
     icon: '',
-    baseStats: { str: 9, int: 5, agi: 13, vit: 7 },
+    baseStats: { str: 9, int: 5, agi: 13, vit: 7, dex: 10, luk: 8 },
     baseHp: 118,
     baseMp: 75,
     skills: [
@@ -756,7 +760,7 @@ export const CLASSES: Record<ClassId, ClassDefinition> = {
       'Supplies Solhaven’s Apothecary and Forge with blessed Aether reagents harvested across the six elemental realms.',
     color: '#d97706',
     icon: '',
-    baseStats: { str: 10, int: 9, agi: 5, vit: 10 },
+    baseStats: { str: 10, int: 9, agi: 5, vit: 10, dex: 8, luk: 9 },
     baseHp: 134,
     baseMp: 85,
     skills: [
@@ -1136,9 +1140,9 @@ export const RESOURCE_TEMPLATES: Record<
 export const QUESTS: QuestDefinition[] = [
   {
     id: 'q_main_1',
-    title: 'Oath of Solhaven',
-    description: 'Clear 2 Aether-corrupted Emerald Slimes in the Emerald Plains to prove your readiness to the Citadel.',
-    giver: 'Captain Aris (Solari Order)',
+    title: 'First Steps Beyond the Gate',
+    description: 'Clear 2 Dusk-agitated Emerald Slimes on the Emerald Plains so Oakhaven farmers can walk the road safely.',
+    giver: 'Captain Aris (Solhaven Watch)',
     levelReq: 1,
     type: 'kill',
     targetId: 'slime',
@@ -1146,6 +1150,48 @@ export const QUESTS: QuestDefinition[] = [
     rewardExp: 90,
     rewardGold: 80,
     rewardItemRarity: 'uncommon',
+    isMain: true,
+  },
+  {
+    id: 'q_liberate_plains',
+    title: 'Relight the Plains Lanterns',
+    description: 'Travel to Oakhaven Windmills (2, -1) or Aurelia Trade Quarter (-1, 2) and liberate 2 ancient towns from the Creeping Dusk.',
+    giver: 'Mayor Helena (Solhaven Council)',
+    levelReq: 2,
+    type: 'liberate',
+    targetId: 'any',
+    targetCount: 2,
+    rewardExp: 260,
+    rewardGold: 220,
+    rewardItemRarity: 'rare',
+    isMain: true,
+  },
+  {
+    id: 'q_liberate_six',
+    title: 'Dawn Across Six Realms',
+    description: 'Drive back the Creeping Dusk and restore prosperity to 6 ancient towns across Ilyria.',
+    giver: 'Mayor Helena (Solhaven Council)',
+    levelReq: 8,
+    type: 'liberate',
+    targetId: 'any',
+    targetCount: 6,
+    rewardExp: 920,
+    rewardGold: 750,
+    rewardItemRarity: 'epic',
+    isMain: true,
+  },
+  {
+    id: 'q_liberate_all',
+    title: 'Aeneas’s Promise: Twelve Bright Cities',
+    description: 'Liberate all 12 ancient towns across Ilyria so every harbor, quarry, archive, and bathhouse shines again.',
+    giver: 'Keeper Aurelius (Order of the Morning Lantern)',
+    levelReq: 15,
+    type: 'liberate',
+    targetId: 'any',
+    targetCount: 12,
+    rewardExp: 2800,
+    rewardGold: 2200,
+    rewardItemRarity: 'legendary',
     isMain: true,
   },
   {
@@ -1216,8 +1262,8 @@ export const QUESTS: QuestDefinition[] = [
   },
   {
     id: 'q_world_boss',
-    title: 'Breaker of the Hex Shattering',
-    description: 'March to the Obsidian Caldera (0, 8) and defeat Ignis, Obsidian Wyrm to unlock the Endless Rifts!',
+    title: 'Beyond the Creeping Dusk',
+    description: 'March to the Obsidian Caldera (0, 8) and free Ignis, Guardian of the First Dawnfire, to open new horizons!',
     giver: 'High Commander of Solhaven',
     levelReq: 18,
     type: 'boss',
@@ -1402,7 +1448,6 @@ export const QUESTS: QuestDefinition[] = [
 const WEAPON_PREFIXES = ['Aether', 'Solar', 'Obsidian', 'Shadow', 'Runic', 'Crimson', 'Astral', 'Iron'];
 const WEAPON_TYPES = ['Blade', 'Staff', 'Longbow', 'Warhammer', 'Greatsword', 'Halberd'];
 const ARMOR_TYPES = ['Plate', 'Mantle', 'Brigandine', 'Aegis', 'Cloak', 'Cuirass'];
-const ACCESSORY_TYPES = ['Signet', 'Amulet', 'Talisman', 'Relic', 'Crest', 'Pendant'];
 
 let itemCounter = 1;
 
@@ -1417,8 +1462,75 @@ export function rollRarity(level: number, guaranteedRarity?: Rarity): Rarity {
   return 'common';
 }
 
+const STAT_KEYS: Array<keyof Stats> = ['str', 'agi', 'vit', 'int', 'dex', 'luk'];
+const RING_TYPES = ['Ring', 'Signet', 'Band', 'Loop'];
+const NECKLACE_TYPES = ['Necklace', 'Pendant', 'Amulet', 'Choker'];
+
+export const ELEMENTAL_STONE_META: Record<
+  StoneElement,
+  { name: string; nameTh: string; color: string; glow: string }
+> = {
+  fire: { name: 'Fire Stone', nameTh: 'หินธาตุไฟ', color: '#f97316', glow: 'rgba(249, 115, 22, 0.55)' },
+  water: { name: 'Water Stone', nameTh: 'หินธาตุน้ำ', color: '#38bdf8', glow: 'rgba(56, 189, 248, 0.55)' },
+  wind: { name: 'Wind Stone', nameTh: 'หินธาตุลม', color: '#34d399', glow: 'rgba(52, 211, 153, 0.55)' },
+  earth: { name: 'Earth Stone', nameTh: 'หินธาตุดิน', color: '#eab308', glow: 'rgba(234, 179, 8, 0.55)' },
+};
+
+export const STONE_MAX_USES: Record<StoneRarity, number> = {
+  common: 3,
+  rare: 5,
+  epic: 10,
+  legendary: 20,
+};
+
+let stoneCounter = 1;
+
+export function generateElementalStone(
+  forcedElement?: StoneElement,
+  forcedRarity?: StoneRarity,
+  timingBonus = 0
+): ElementalStone {
+  const elements: StoneElement[] = ['fire', 'water', 'wind', 'earth'];
+  const element = forcedElement ?? elements[Math.floor(Math.random() * elements.length)];
+  const r = Math.random();
+  const rarity: StoneRarity =
+    forcedRarity ??
+    (r < 0.04 + timingBonus * 0.06
+      ? 'legendary'
+      : r < 0.16 + timingBonus * 0.12
+      ? 'epic'
+      : r < 0.44 + timingBonus * 0.15
+      ? 'rare'
+      : 'common');
+
+  const maxUses = STONE_MAX_USES[rarity];
+  const statCount = rarity === 'legendary' ? 3 : rarity === 'epic' ? 2 : 1;
+  const statRange = rarity === 'legendary' ? 6 : rarity === 'epic' ? 4 : rarity === 'rare' ? 3 : 1;
+  const bonusStats: Partial<Stats> = {};
+  for (let i = 0; i < statCount; i++) {
+    const k = STAT_KEYS[Math.floor(Math.random() * STAT_KEYS.length)];
+    bonusStats[k] = (bonusStats[k] ?? 0) + 1 + Math.floor(Math.random() * statRange);
+  }
+  const atkBonus =
+    rarity === 'legendary' ? 18 : rarity === 'epic' ? 11 : rarity === 'rare' ? 6 : 3;
+  const value =
+    rarity === 'legendary' ? 450 : rarity === 'epic' ? 220 : rarity === 'rare' ? 95 : 40;
+  const meta = ELEMENTAL_STONE_META[element];
+  return {
+    id: `stone_${Date.now()}_${stoneCounter++}_${Math.floor(Math.random() * 999)}`,
+    element,
+    rarity,
+    name: `${RARITY_META[rarity].label} ${meta.name}`,
+    usesLeft: maxUses,
+    maxUses,
+    atkBonus,
+    bonusStats,
+    value,
+  };
+}
+
 export function generateItem(level: number, guaranteedRarity?: Rarity, forcedSlot?: EquipSlot): Item {
-  const slots: EquipSlot[] = ['weapon', 'armor', 'accessory'];
+  const slots: EquipSlot[] = ['weapon', 'armor', 'ring', 'necklace'];
   const slot = forcedSlot ?? slots[Math.floor(Math.random() * slots.length)];
   const rarity = rollRarity(level, guaranteedRarity);
   const mult = RARITY_META[rarity].multiplier;
@@ -1426,29 +1538,46 @@ export function generateItem(level: number, guaranteedRarity?: Rarity, forcedSlo
 
   const prefix = WEAPON_PREFIXES[Math.floor(Math.random() * WEAPON_PREFIXES.length)];
   let baseName = '';
-  let icon = '⚔️';
+  const icon = '';
   let atkBonus = 0;
   let defBonus = 0;
   let hpBonus = 0;
   let critBonus = 0;
+  let fixedStats: Partial<Stats> | undefined;
+  let randomStats: Partial<Stats> | undefined;
 
   if (slot === 'weapon') {
     baseName = `${prefix} ${WEAPON_TYPES[Math.floor(Math.random() * WEAPON_TYPES.length)]}`;
-    icon = '⚔️';
     atkBonus = Math.round((5 + lvl * 2.6) * mult);
     critBonus = rarity === 'legendary' ? 8 : rarity === 'epic' ? 5 : rarity === 'rare' ? 3 : 0;
   } else if (slot === 'armor') {
     baseName = `${prefix} ${ARMOR_TYPES[Math.floor(Math.random() * ARMOR_TYPES.length)]}`;
-    icon = '🛡️';
     defBonus = Math.round((3 + lvl * 1.7) * mult);
     hpBonus = Math.round((18 + lvl * 9) * mult);
   } else {
-    baseName = `${prefix} ${ACCESSORY_TYPES[Math.floor(Math.random() * ACCESSORY_TYPES.length)]}`;
-    icon = '💍';
-    atkBonus = Math.round((2 + lvl * 1.1) * mult);
-    defBonus = Math.round((1 + lvl * 0.8) * mult);
-    hpBonus = Math.round((10 + lvl * 5) * mult);
-    critBonus = Math.round((2 + lvl * 0.3) * mult);
+    const isRing = slot === 'ring';
+    baseName = `${prefix} ${
+      isRing
+        ? RING_TYPES[Math.floor(Math.random() * RING_TYPES.length)]
+        : NECKLACE_TYPES[Math.floor(Math.random() * NECKLACE_TYPES.length)]
+    }`;
+    atkBonus = Math.round((2 + lvl * 0.9) * mult);
+    defBonus = Math.round((1 + lvl * 0.7) * mult);
+    hpBonus = Math.round((8 + lvl * 4) * mult);
+    critBonus = Math.round((1 + lvl * 0.25) * mult);
+
+    // Fixed + Random STR/AGI/VIT/INT/DEX/LUK by rarity
+    const fixedAmt = Math.max(1, Math.round((1 + lvl * 0.15) * mult));
+    fixedStats = isRing ? { str: fixedAmt, dex: fixedAmt } : { int: fixedAmt, vit: fixedAmt };
+    const randRolls =
+      rarity === 'legendary' ? 3 : rarity === 'epic' ? 2 : rarity === 'rare' ? 2 : 1;
+    const randMax =
+      rarity === 'legendary' ? 5 : rarity === 'epic' ? 4 : rarity === 'rare' ? 3 : 2;
+    randomStats = {};
+    for (let i = 0; i < randRolls; i++) {
+      const k = STAT_KEYS[Math.floor(Math.random() * STAT_KEYS.length)];
+      randomStats[k] = (randomStats[k] ?? 0) + 1 + Math.floor(Math.random() * randMax);
+    }
   }
 
   return {
@@ -1462,6 +1591,8 @@ export function generateItem(level: number, guaranteedRarity?: Rarity, forcedSlo
     defBonus,
     hpBonus,
     critBonus,
+    fixedStats,
+    randomStats,
     value: Math.round((15 + lvl * 12) * mult),
     icon,
   };
@@ -1481,24 +1612,24 @@ export interface ZoneMeta {
 
 const ZONE_THEMES: Array<{ name: string; boss: string; icon: string }> = [
   {
-    name: 'Aetheria Prime',
+    name: 'Sunlit Ilyria',
     boss: 'Ignis, Obsidian Wyrm',
-    icon: '🐉',
+    icon: '',
   },
   {
-    name: 'Voidreach Frontier',
-    boss: 'Malakor, Void Sovereign',
-    icon: '👁️',
+    name: 'Duskbound Frontier',
+    boss: 'Malakor, Dusk Sovereign',
+    icon: '',
   },
   {
-    name: 'Astral Abyss',
+    name: 'Starlight Horizon',
     boss: 'Aurelia, Celestial Leviathan',
-    icon: '🌌',
+    icon: '',
   },
   {
-    name: 'Chronos Shatterland',
-    boss: 'Kronos, Rift Archon',
-    icon: '⏳',
+    name: 'Dawnbreaker Expanse',
+    boss: 'Kronos, Lantern Archon',
+    icon: '',
   },
 ];
 
@@ -1581,7 +1712,7 @@ export const FORGE_RECIPES: ForgeRecipe[] = [
   {
     id: 'craft_abyssal_relic',
     name: 'Abyssal Pearl Signet',
-    slot: 'accessory',
+    slot: 'ring',
     rarity: 'epic',
     levelReq: 14,
     goldCost: 1350,

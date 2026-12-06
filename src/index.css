@@ -88,12 +88,13 @@ body,
   display: flex;
   gap: 10px;
   flex: 1;
-  max-width: 440px;
-  min-width: 240px;
+  max-width: 520px;
+  min-width: 340px;
 }
 
 .hud-bar-item {
   flex: 1;
+  min-width: 0;
 }
 
 .bar-wrap {
@@ -133,9 +134,11 @@ body,
   inset: 0;
   display: grid;
   place-items: center;
-  font-size: 0.72rem;
+  font-size: 0.68rem;
   font-weight: 700;
   font-family: 'JetBrains Mono', monospace;
+  white-space: nowrap;
+  padding: 0 4px;
   text-shadow: 0 1px 2px rgba(0, 0, 0, 0.9);
 }
 
@@ -2198,8 +2201,8 @@ dialog.rpg-dialog[open] {
 }
 
 .zone-card.current {
-  border-color: #c084fc;
-  background: rgba(88, 28, 135, 0.2);
+  border-color: #e6c278;
+  background: rgba(180, 128, 42, 0.2);
 }
 
 .zone-card.locked {
@@ -5158,4 +5161,200 @@ dialog.rpg-dialog {
   margin-top: 6px;
   padding-top: 5px;
   border-top: 1px solid rgba(232, 198, 124, 0.16);
+}
+
+
+/* ==========================================================================
+   12 ANCIENT TOWNS & SETTLEMENT LIBERATION MODAL (RADIANT EMERALD / SUNLIT GOLD)
+   ========================================================================== */
+.settlement-modal-wrap {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+.settlement-hero-card {
+  display: grid;
+  grid-template-columns: 230px 1fr;
+  gap: 16px;
+  padding: 14px;
+  border-radius: 8px;
+  border: 1.5px solid rgba(201, 156, 70, 0.48);
+  background: linear-gradient(135deg, rgba(28, 22, 16, 0.94), rgba(18, 14, 10, 0.96));
+}
+
+.settlement-hero-card.radiant {
+  border-color: #eab308;
+  background: linear-gradient(135deg, rgba(20, 62, 42, 0.55), rgba(34, 26, 14, 0.94));
+  box-shadow: 0 8px 24px rgba(234, 179, 8, 0.14);
+}
+
+.settlement-hero-card.shrouded {
+  border-color: rgba(148, 163, 184, 0.45);
+  background: linear-gradient(135deg, rgba(30, 36, 42, 0.9), rgba(20, 18, 15, 0.96));
+}
+
+.settlement-art-wrap {
+  position: relative;
+  border-radius: 6px;
+  overflow: hidden;
+  border: 1.5px solid rgba(230, 194, 120, 0.55);
+  aspect-ratio: 1 / 1;
+}
+
+.settlement-hero-img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  display: block;
+}
+
+.settlement-state-pill {
+  position: absolute;
+  bottom: 8px;
+  left: 8px;
+  right: 8px;
+  padding: 5px 8px;
+  border-radius: 4px;
+  font-family: 'Cinzel', serif;
+  font-size: 0.7rem;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  display: flex;
+  justify-content: center;
+  text-align: center;
+}
+
+.settlement-state-pill.radiant {
+  background: rgba(20, 83, 45, 0.94);
+  border: 1px solid #facc15;
+  color: #fef08a;
+}
+
+.settlement-state-pill.shrouded {
+  background: rgba(24, 30, 36, 0.94);
+  border: 1px solid #94a3b8;
+  color: #e2e8f0;
+}
+
+.settlement-hero-info {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.settlement-npc-line {
+  font-family: 'Cinzel', serif;
+  font-size: 1rem;
+  color: #f6e7c8;
+}
+
+.settlement-story-text {
+  margin: 0;
+  font-size: 0.85rem;
+  line-height: 1.52;
+  color: #e6dac3;
+}
+
+.settlement-blessing-box {
+  margin-top: auto;
+  padding: 10px 12px;
+  border-radius: 6px;
+  border: 1px solid rgba(201, 156, 70, 0.42);
+  background: rgba(22, 18, 12, 0.85);
+}
+
+.settlement-blessing-box.active {
+  border-color: #4ade80;
+  background: rgba(20, 83, 45, 0.34);
+}
+
+.settlement-liberation-panel {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  padding: 14px;
+  border-radius: 8px;
+  border: 1.5px solid rgba(185, 28, 28, 0.55);
+  background: rgba(34, 22, 16, 0.92);
+}
+
+.settlement-guardian-row {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+}
+
+.settlement-guardian-img {
+  width: 68px;
+  height: 68px;
+  border-radius: 8px;
+  object-fit: cover;
+  border: 2px solid #d97706;
+  flex-shrink: 0;
+}
+
+.settlement-quote {
+  margin: 6px 0 0;
+  padding: 6px 10px;
+  border-left: 3px solid #d97706;
+  background: rgba(15, 12, 9, 0.65);
+  font-style: italic;
+  font-size: 0.82rem;
+  color: #f3e5c8;
+}
+
+.settlement-reward-strip {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
+  padding: 8px 12px;
+  border-radius: 6px;
+  background: rgba(201, 156, 70, 0.12);
+  border: 1px solid rgba(201, 156, 70, 0.35);
+  font-size: 0.8rem;
+  color: #f6e7c8;
+}
+
+.settlement-action-foot {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 10px;
+}
+
+.settlement-service-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 12px;
+  padding: 12px 14px;
+  border-radius: 8px;
+  border: 1px solid rgba(74, 222, 128, 0.45);
+  background: rgba(20, 83, 45, 0.28);
+}
+
+.settlement-progress-footer {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 10px 14px;
+  border-radius: 8px;
+  border: 1px solid rgba(201, 156, 70, 0.4);
+  background: rgba(22, 18, 12, 0.88);
+  font-size: 0.84rem;
+  color: #f6e7c8;
+}
+
+@media (max-width: 680px) {
+  .settlement-hero-card {
+    grid-template-columns: 1fr;
+  }
+  .settlement-art-wrap {
+    max-width: 220px;
+    margin: 0 auto;
+  }
 }

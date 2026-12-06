@@ -42,16 +42,16 @@ export interface CardSetMeta {
 }
 
 export const CARD_SETS: CardSetMeta[] = [
-  { id: 1, name: 'Set I: Aetheria Prime', faction: 'Solhaven & Emerald Plains', zoneHint: 'Zone 1 / Gacha' },
-  { id: 2, name: 'Set II: Voidreach Frontier', faction: 'Void Sovereign Legion', zoneHint: 'Zone 2+ / Gacha' },
-  { id: 3, name: 'Set III: Astral Abyss', faction: 'Starlight Conclave', zoneHint: 'Zone 3+ / Gacha' },
-  { id: 4, name: 'Set IV: Chronos Shatterland', faction: 'Rift Archon Guard', zoneHint: 'Zone 4+ / Gacha' },
-  { id: 5, name: 'Set V: Forge of Khaz-Aether', faction: 'Obsidian-Born Dwarves', zoneHint: 'Underforge / Gacha' },
-  { id: 6, name: 'Set VI: Wildblood Conclave', faction: 'Sylvan Kin Wardens', zoneHint: 'Emerald Plains / Gacha' },
-  { id: 7, name: 'Set VII: Order of the Sun-Shield', faction: 'Solari Citadel', zoneHint: 'Solhaven / Gacha' },
-  { id: 8, name: 'Set VIII: Sunken Obelisk Dynasty', faction: 'Pharaoh Lich Court', zoneHint: 'Sunscorch Wastes / Gacha' },
-  { id: 9, name: 'Set IX: Caldera Wyrmbrood', faction: 'Ignis Dragonkin', zoneHint: 'Obsidian Caldera / Gacha' },
-  { id: 10, name: 'Set X: Eternal Rift Apotheosis', faction: 'Ascended Primordials', zoneHint: 'Endless Rift / Gacha' },
+  { id: 1, name: 'Set I: Sunlit Ilyria', faction: 'Solhaven & Emerald Plains', zoneHint: 'Zone 1 / Gacha' },
+  { id: 2, name: 'Set II: Duskbound Frontier', faction: 'Beyond the Creeping Dusk', zoneHint: 'Zone 2+ / Gacha' },
+  { id: 3, name: 'Set III: Starlight Horizon', faction: 'Silver Spire Conclave', zoneHint: 'Zone 3+ / Gacha' },
+  { id: 4, name: 'Set IV: Dawnbreaker Chronicles', faction: 'Keepers of the First Lantern', zoneHint: 'Zone 4+ / Gacha' },
+  { id: 5, name: 'Set V: Ironpeak Hearthforge', faction: 'Ironpeak Dwarven Guild', zoneHint: 'Cinderhearth / Gacha' },
+  { id: 6, name: 'Set VI: Emerald Grove Wardens', faction: 'Sylvan Woodland Kin', zoneHint: 'Emerald Plains / Gacha' },
+  { id: 7, name: 'Set VII: Order of the Radiant Sun', faction: 'Solhaven Sanctuary', zoneHint: 'Solhaven / Gacha' },
+  { id: 8, name: 'Set VIII: Sunscorch Caravan Guild', faction: 'Saffron Oasis & Quarry', zoneHint: 'Sunscorch Wastes / Gacha' },
+  { id: 9, name: 'Set IX: Caldera Dawnfire', faction: 'Emberstone & Ignis Vigil', zoneHint: 'Obsidian Caldera / Gacha' },
+  { id: 10, name: 'Set X: Aeneas’s Living Legend', faction: 'Liberated Towns of Ilyria', zoneHint: 'Endless Horizons / Gacha' },
 ];
 
 // Core 12 flagship cards (preserving exact IDs so existing player saves stay intact)
@@ -130,7 +130,7 @@ const CORE_CARDS: GachaCard[] = [
     art: '/assets/cards/card-spider.jpg',
     monsterId: 'spider',
     lore: 'Drops from Venom Weaver (Whispering Mire)',
-    storyLink: 'Mutated in the cursed violet mists that swallowed the Astral Elves’ Starwood sanctuary.',
+    storyLink: 'Mutated in the creeping gray mists that dimmed the Starwood trails outside Timberfall Village.',
     bonusAtk: 7,
     bonusDef: 2,
     bonusHp: 22,
@@ -508,7 +508,7 @@ export const CARD_COLLECTION_SETS: CardCollectionSetDef[] = [
     id: 'set_codex_10',
     name: 'Apprentice Archivist',
     category: 'Codex Milestone',
-    description: 'Discover any 10 unique Chronicle Cards across Aetheria.',
+    description: 'Discover any 10 unique Dawnlight Chronicle Cards across Ilyria.',
     requiredUniqueCount: 10,
     bonus: { atk: 10, def: 8, hp: 80, crit: 2, expPct: 10 },
     claimReward: { gold: 400, tickets: 2, title: 'Chronicle Seeker' },

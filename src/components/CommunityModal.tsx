@@ -55,30 +55,30 @@ export interface VendingListing {
 export const PLAYER_VENDING_STALLS: VendingListing[] = [
   {
     id: 'vend_ticket',
-    seller: 'MerchantKafra',
+    seller: 'MerchantHelena',
     stallTitle: '++CHEAP SUMMON TICKETS!!',
     kind: 'ticket',
     label: 'Gacha Summon Ticket x1',
-    desc: 'Pull a random Card from the 1,000-Card Codex.',
+    desc: 'Pull a random Card from the 1,000-Card Dawnlight Codex.',
     price: 110,
   },
   {
     id: 'vend_ore',
     seller: 'IronpeakSmith',
-    stallTitle: 'S> Aether Ore & Mire Herbs',
+    stallTitle: 'S> Copper Veins & Plains Ore',
     kind: 'material',
-    label: 'Aether Ore x4',
+    label: 'Copper Vein x4',
     desc: 'Used in the Solhaven Regional Relic Forge.',
     price: 140,
-    materialId: 'aether_ore',
+    materialId: 'copper',
     materialQty: 4,
   },
   {
     id: 'vend_frost',
     seller: 'SnowWalker99',
-    stallTitle: 'S> Frostspire Crystals',
+    stallTitle: 'S> Frostspire Shards',
     kind: 'material',
-    label: 'Frost Crystal x3',
+    label: 'Glacial Shard x3',
     desc: 'Northern glacier reagent for Rare & Epic relics.',
     price: 190,
     materialId: 'frost_crystal',
@@ -86,7 +86,7 @@ export const PLAYER_VENDING_STALLS: VendingListing[] = [
   },
   {
     id: 'vend_rare_gear',
-    seller: 'PronteraKnight',
+    seller: 'SolhavenKnight',
     stallTitle: 'S> Rare Radiant Gear!!',
     kind: 'gear',
     label: 'Rare Adventurer Relic',
@@ -100,16 +100,16 @@ export const PLAYER_VENDING_STALLS: VendingListing[] = [
     stallTitle: 'S> EPIC BOSS RELIC [HOT]',
     kind: 'gear',
     label: 'Epic Radiant Relic',
-    desc: 'High-stat Epic equipment forged by veteran raiders.',
+    desc: 'High-stat Epic equipment forged by veteran travelers.',
     price: 580,
     gearRarity: 'epic',
   },
 ];
 
 const FEATURED_GUILDS = [
-  { name: 'Order of Prontera', motto: 'Classic adventure, daily parties & friendly veterans.', members: 48, level: 3 },
-  { name: 'Knights of the Golden Dawn', motto: 'Radiant boss hunters clearing Zone 1–3 together.', members: 36, level: 2 },
-  { name: 'Silver Spire Scholars', motto: 'Card collectors, crafters & relaxed daily explorers.', members: 29, level: 2 },
+  { name: 'Lanterns of Aeneas', motto: 'Ordinary travelers relighting every town across Ilyria together.', members: 48, level: 3 },
+  { name: 'Knights of the Golden Dawn', motto: 'Radiant boss hunters clearing Horizon 1–3 together.', members: 36, level: 2 },
+  { name: 'Starlight Archive Scholars', motto: 'Card collectors, crafters & relaxed daily explorers.', members: 29, level: 2 },
 ];
 
 interface CommunityModalProps {
@@ -371,7 +371,7 @@ export const CommunityModal: React.FC<CommunityModalProps> = ({
                 <input
                   type="text"
                   className="codex-search-input"
-                  placeholder="Enter new Guild Name (e.g. Prontera Guardians)..."
+                  placeholder="Enter new Guild Name (e.g. Solhaven Wayfarers)..."
                   value={newGuildName}
                   maxLength={24}
                   onChange={(e) => setNewGuildName(e.target.value)}

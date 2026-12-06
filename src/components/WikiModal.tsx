@@ -1,6 +1,9 @@
 import React, { useMemo, useState } from 'react';
 import {
   BookOpen,
+  Castle,
+  CheckCircle2,
+  CloudFog,
   Compass,
   Crown,
   Flame,
@@ -11,13 +14,15 @@ import {
   Shield,
   Skull,
   Sparkles,
+  Sun,
   Swords,
   Trophy,
   Users,
   Zap,
 } from './GameIcons';
-import { CLASS_AVATAR, MONSTER_ART } from '../data/artAssets';
+import { CLASS_AVATAR, MAP_FEATURE_ART, MONSTER_ART } from '../data/artAssets';
 import { CARD_COLLECTION_SETS, CARD_TIER_META } from '../data/cardData';
+import { ANCIENT_SETTLEMENTS } from '../data/settlementData';
 import {
   BIOME_META,
   CLASSES,
@@ -29,15 +34,21 @@ import {
 import { getZoneRequirements } from '../engine/gameLogic';
 import { ModalDialog } from './ModalDialog';
 
-type WikiTab = 'guide' | 'heroes' | 'bestiary' | 'cards' | 'forge' | 'social';
+type WikiTab = 'guide' | 'towns' | 'heroes' | 'bestiary' | 'cards' | 'forge' | 'social';
 
 interface WikiModalProps {
   open: boolean;
   currentZone?: number;
+  liberatedSettlementIds?: string[];
   onClose: () => void;
 }
 
-export const WikiModal: React.FC<WikiModalProps> = ({ open, currentZone = 1, onClose }) => {
+export const WikiModal: React.FC<WikiModalProps> = ({
+  open,
+  currentZone = 1,
+  liberatedSettlementIds = [],
+  onClose,
+}) => {
   const [tab, setTab] = useState<WikiTab>('guide');
   const [query, setQuery] = useState('');
 
@@ -45,6 +56,15 @@ export const WikiModal: React.FC<WikiModalProps> = ({ open, currentZone = 1, onC
   const z1 = getZoneRequirements(1);
   const z2 = getZoneRequirements(2);
   const z3 = getZoneRequirements(3);
+
+  const filteredTowns = useMemo(() => {
+    if (!q) return ANCIENT_SETTLEMENTS;
+    return ANCIENT_SETTLEMENTS.filter((s) =>
+      `${s.name} ${s.category} ${s.biome} ${s.npcName} ${s.blessingName} ${s.blessingDesc}`
+        .toLowerCase()
+        .includes(q)
+    );
+  }, [q]);
 
   const filteredHeroes = useMemo(() => {
     const list = Object.values(CLASSES);
@@ -95,7 +115,14 @@ export const WikiModal: React.FC<WikiModalProps> = ({ open, currentZone = 1, onC
             className={`tab-btn inline-ic ${tab === 'guide' ? 'active' : ''}`}
             onClick={() => setTab('guide')}
           >
-            <Compass size={14} /> Guide &amp; Zones
+            <Compass size={14} /> Guide &amp; Horizons
+          </button>
+          <button
+            type="button"
+            className={`tab-btn inline-ic ${tab === 'towns' ? 'active' : ''}`}
+            onClick={() => setTab('towns')}
+          >
+            <Castle size={14} /> 12 Ancient Towns
           </button>
           <button
             type="button"
@@ -190,7 +217,7 @@ export const WikiModal: React.FC<WikiModalProps> = ({ open, currentZone = 1, onC
                 </thead>
                 <tbody>
                   <tr>
-                    <td><strong>Zone 1: Aetheria Prime</strong></td>
+                    <td><strong>Zone 1: Sunlit Ilyria</strong></td>
                     <td>{z1.estimatedDays}</td>
                     <td>{z1.minDays} Days</td>
                     <td>{z1.totalKeysNeeded} Keys ({z1.keysPerDungeon}/Dungeon)</td>
@@ -198,7 +225,7 @@ export const WikiModal: React.FC<WikiModalProps> = ({ open, currentZone = 1, onC
                     <td>{z1.minExplorePct}%</td>
                   </tr>
                   <tr>
-                    <td><strong>Zone 2: Shattered Expanse</strong></td>
+                    <td><strong>Zone 2: Duskbound Frontier</strong></td>
                     <td>{z2.estimatedDays}</td>
                     <td>{z2.minDays} Days</td>
                     <td>{z2.totalKeysNeeded} Keys ({z2.keysPerDungeon}/Dungeon)</td>
@@ -206,7 +233,7 @@ export const WikiModal: React.FC<WikiModalProps> = ({ open, currentZone = 1, onC
                     <td>{z2.minExplorePct}%</td>
                   </tr>
                   <tr>
-                    <td><strong>Zone 3: Astral Rift</strong></td>
+                    <td><strong>Zone 3: Starlight Horizon</strong></td>
                     <td>{z3.estimatedDays}</td>
                     <td>{z3.minDays} Days</td>
                     <td>{z3.totalKeysNeeded} Keys ({z3.keysPerDungeon}/Dungeon)</td>
@@ -233,6 +260,68 @@ export const WikiModal: React.FC<WikiModalProps> = ({ open, currentZone = 1, onC
               <li><strong>Innate Passive (Lv.1 → Lv.5)</strong>: Each rank boosts your hero&apos;s Passive Potency by <strong>+25%</strong> (up to 200% at Lv.5).</li>
               <li><strong>Active Skills (Lv.1 → Lv.5)</strong>: Each rank boosts Skill Power by <strong>+18%</strong>, lowers MP Cost at Lv.2 &amp; Lv.4, and reduces Cooldown by 1 turn at Lv.5.</li>
             </ul>
+          </div>
+        </div>
+      )}
+
+      {/* TAB 1.5: 12 ANCIENT TOWNS OF ILYRIA */}
+      {tab === 'towns' && (
+        <div className="wiki-section">
+          <div className="sets-summary-banner" style={{ marginBottom: 10 }}>
+            <div>
+              <h3 className="inline-ic" style={{ margin: '0 0 3px' }}>
+                <Sun size={16} /> The 12 Ancient Towns of Ilyria ({liberatedSettlementIds.length}/12 Liberated)
+              </h3>
+              <p className="muted small" style={{ margin: 0 }}>
+                Travel across all six regions to drive out the Creeping Dusk. Every liberated town lights up on the map, unlocks Fast Travel, opens its specialty market, and grants a permanent stacking Blessing!
+              </p>
+            </div>
+          </div>
+
+          <div className="wiki-hero-grid">
+            {filteredTowns.map((st) => {
+              const liberated = liberatedSettlementIds.includes(st.id);
+              const b = BIOME_META[st.biome];
+              return (
+                <div
+                  key={st.id}
+                  className="wiki-hero-card"
+                  style={{ borderLeft: `3px solid ${liberated ? '#eab308' : b.accent}` }}
+                >
+                  <div className="wiki-hero-head">
+                    <img
+                      src={liberated ? MAP_FEATURE_ART.settlementRadiant : MAP_FEATURE_ART.settlementShrouded}
+                      alt={st.name}
+                      className="wiki-portrait"
+                    />
+                    <div style={{ flex: 1 }}>
+                      <div className="inline-ic" style={{ justifyContent: 'space-between', width: '100%' }}>
+                        <strong>{st.name}</strong>
+                        <span className={`status-pill ${liberated ? 'done' : ''}`}>
+                          {liberated ? (
+                            <span className="inline-ic"><CheckCircle2 size={11} /> Radiant</span>
+                          ) : (
+                            <span className="inline-ic"><CloudFog size={11} /> Shrouded</span>
+                          )}
+                        </span>
+                      </div>
+                      <div className="muted small">
+                        {st.category} • {b.name} • ({st.coord.q}, {st.coord.r}) • Lv.{st.level}
+                      </div>
+                      <div className="muted small">Steward: {st.npcName} ({st.npcRole})</div>
+                    </div>
+                  </div>
+                  <div className="wiki-passive-box">
+                    <span className="skill-type-tag passive">BLESSING</span>{' '}
+                    <strong>{st.blessingName}:</strong>{' '}
+                    <span className="muted small">{st.blessingDesc}</span>
+                  </div>
+                  <div className="muted small" style={{ marginTop: 4 }}>
+                    Market: {st.shopItems.map((it) => it.label).join(' • ')}
+                  </div>
+                </div>
+              );
+            })}
           </div>
         </div>
       )}
@@ -281,7 +370,7 @@ export const WikiModal: React.FC<WikiModalProps> = ({ open, currentZone = 1, onC
       {tab === 'bestiary' && (
         <div className="wiki-section">
           <h3 className="inline-ic" style={{ margin: '0 0 8px' }}>
-            <Compass size={15} /> The 6 Elemental Regions of Aetheria
+            <Compass size={15} /> The 6 Sunlit Regions of Ilyria
           </h3>
           <div className="wiki-biome-grid">
             {Object.entries(BIOME_META)
@@ -368,11 +457,11 @@ export const WikiModal: React.FC<WikiModalProps> = ({ open, currentZone = 1, onC
             <div className="wiki-card">
               <h3 className="inline-ic"><Trophy size={15} /> Star Rank Ascension (Duplicates)</h3>
               <ul className="wiki-list">
-                <li><strong>★1</strong>: 1 Copy (100% Passive Stats)</li>
-                <li><strong>★2</strong>: 2 Copies (<strong>145%</strong> Stats, +25% Crit Bonus)</li>
-                <li><strong>★3</strong>: 3 Copies (<strong>190%</strong> Stats, +50% Crit Bonus)</li>
-                <li><strong>★4</strong>: 6 Copies (<strong>235%</strong> Stats, +75% Crit Bonus)</li>
-                <li><strong>★5 (MAX)</strong>: 10 Copies (<strong>280%</strong> Stats, +100% Crit Bonus)</li>
+                <li><strong>Rank 1 (1 Star)</strong>: 1 Copy (100% Passive Stats)</li>
+                <li><strong>Rank 2 (2 Stars)</strong>: 2 Copies (<strong>145%</strong> Stats, +25% Crit Bonus)</li>
+                <li><strong>Rank 3 (3 Stars)</strong>: 3 Copies (<strong>190%</strong> Stats, +50% Crit Bonus)</li>
+                <li><strong>Rank 4 (4 Stars)</strong>: 6 Copies (<strong>235%</strong> Stats, +75% Crit Bonus)</li>
+                <li><strong>Rank 5 (MAX)</strong>: 10 Copies (<strong>280%</strong> Stats, +100% Crit Bonus)</li>
               </ul>
             </div>
           </div>

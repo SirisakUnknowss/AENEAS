@@ -10,78 +10,82 @@ export interface BossDialogueEntry {
 export const BOSS_DIALOGUES: Record<string, BossDialogueEntry> = {
   crypt_lord: {
     bossId: 'crypt_lord',
-    epithet: 'Fallen High Archivist of the Starwood',
+    epithet: 'Fallen Archivist of the Starwood Lantern',
     defaultQuote:
-      'Turn back, Hex-Walker. I sealed these vaults with my own soul so the screaming echo of the Rift would never reach Solhaven.',
+      'Turn back, traveler. I locked these woodland vaults with my own spirit so the Creeping Dusk would never reach Timberfall or Solhaven.',
     raceQuotes: {
       arcanist:
-        'Child of the Starlight Conclave... You still carry the frost of our lost Spire. Strike true, and release me from three centuries of echoes.',
+        'Child of the Silver Spire... You still carry the clear starlight of our homeland. Strike true, and free me from three centuries of gloom.',
       vanguard:
-        'A Sun-Shield of Solhaven? Tell your Citadel that the Starwood held its line—even after the living abandoned us.',
+        'A shield-bearer of Solhaven? Tell the townsfolk that the Starwood held its watch—even when our lanterns finally failed.',
       pathfinder:
-        'Wildblood hunter... Even the roots of our forest weep with Aether rot. Put this ancient memory to rest.',
-      shadowblade:
-        'A Duskborn blade in the sacred dark. You walk through shadows I died to contain.',
+        'Warden of the green trails... Even the oldest roots weep beneath the Dusk. Put this weary memory to rest so the woods may bloom again.',
+      druid:
+        'Speaker of the Living Wood... Let the forest remember sunlight once more.',
     },
   },
   pharaoh: {
     bossId: 'pharaoh',
-    epithet: 'Khem-Ra, Usurper of the Seventh Crack',
+    epithet: 'Khem-Ra, Monarch of the Sunscorch Crown',
     defaultQuote:
-      'Mortals crawl through the ashes of my ambition and dare call it a curse! The Aether Core was meant to crown a god!',
+      'Ordinary mortals dare cross my golden sands with a borrowed lantern? I hoarded the sunfire to outlive the Dusk—and none shall take it back!',
     raceQuotes: {
       runesmith:
-        'You dare return, Khaz-Aether stone-forger? Your dwarf runes built my Obelisk—and now your own Sunstone Golems shall bury you!',
+        'An Ironpeak mason? Your forebears carved my sandstone halls—now test your hammer against the Sunstone Golems who guard them!',
       vanguard:
-        'Solhaven’s little knights still cling to their broken banners. Bow before the true sovereign of the Sunscorch!',
+        'Solhaven’s faithful still march on foot for farmers and merchants. Show me if ordinary courage can outshine a fallen king!',
       tidecaller:
-        'A creature of the fading seas? Not all the oceans of Aetheria could quench the golden fire I stole from the Core!',
-      shadowblade:
-        'So Solhaven sent an assassin of the Silent Watch. My spies already whispered of your coming, Duskborn.',
+        'An oracle of the coast? Not all the waters of Ilyria could cool the ambition that scorched these caravan roads!',
+      alchemist:
+        'A Goldforge artificer! Come see what happens when greed outruns wisdom.',
     },
   },
   rime_boss: {
     bossId: 'rime_boss',
-    epithet: 'Frozen Monarch of the Hall of Rime',
+    epithet: 'Frozen Sentinel of the Hall of Rime',
     defaultQuote:
-      'All warmth dies beyond the northern ridge. Let the glacier claim your oath, Hex-Walker!',
+      'No hearth-fire survives beyond the northern ridge. Let the blizzard hush your footsteps, traveler!',
     raceQuotes: {
       arcanist:
-        'A cousin of the Starlight Conclave? Our frost predates your fallen Spire—kneel to Absolute Zero!',
+        'A scholar of the Silver Spire? Our permafrost is older than your archives—kneel to the Endless Winter!',
       pyromancer:
-        'Cinderkin flame in my frozen halls? Your embers will hiss and vanish beneath the permafrost!',
+        'Dawnlight flame in my frozen hall? Bring your warmth, Seraph, and see if it can thaw a century of frost!',
+      chronomancer:
+        'Bearer of the First Lantern... So someone still remembers the northern road.',
     },
   },
   kraken_boss: {
     bossId: 'kraken_boss',
-    epithet: 'Terror of the Abyssal Reef',
+    epithet: 'Dread Sovereign of the Abyssal Reef',
     defaultQuote:
-      'The Shattering tore open the deep trenches. Now the tide comes to drag Solhaven beneath the waves!',
+      'The Dusk darkened the deep trenches and silenced the harbor bells. No ship shall sail Sapphire Harbor again!',
     raceQuotes: {
       tidecaller:
-        'Little Tideborn mystic... The coral sanctuaries are gone. Only the Maelstrom rules these waters now!',
+        'Priestess of the Pearl Sanctuary... The calm tides are gone. Only the storm rules these reefs now!',
+      valkyrie:
+        'Sky Lancer from above the clouds—your wings cannot shelter every fisher along this coast!',
     },
   },
   ignis_boss: {
     bossId: 'ignis_boss',
-    epithet: 'Bound Warden of the Shattered Core',
+    epithet: 'Bound Guardian of the First Dawnfire',
     defaultQuote:
-      'THREE HUNDRED YEARS OF CHAINS AND VOID WHISPERS! If you have come to break the First Seal, Hex-Walker—then prove your strength in fire!',
+      'THREE HUNDRED YEARS IN ASH AND CREEPING DUSK! If an ordinary traveler has walked all of Ilyria to relight the First Dawnfire—then prove your resolve in flame!',
     raceQuotes: {
       vanguard:
-        'Another Sun-Shield of Solhaven? Your Grandmaster stood upon this very caldera—and his oath cracked the mountain! Show me if his fire still burns in you!',
+        'Another knight of Solhaven? Your founder stood upon this very ridge so the villages below could sleep in peace. Show me that heart still beats in you!',
       pyromancer:
-        'Little ember of my own blood... You refused the Void’s song. Good. Burn away my chains, Cinderkin, or ash shall swallow us both!',
+        'Kindred of the Golden Dawn... You refused the Dusk’s despair. Burn away my chains, and return the sunrise to Ilyria!',
       runesmith:
-        'A Khaz-Aether hammer! Only the forge-lords who shaped the Lattice can crack my obsidian scales. Strike me down and end my vigil!',
+        'An Ironpeak hammer! Only the smiths who forged the Dawn Beacons can break my obsidian shackles. Strike true and end my vigil!',
       tidecaller:
-        'Tideborn mystic... Your waters sting like memory of a whole world. Douse my torment and open the Rift beyond!',
+        'Oracle of the sunlit sea... Your waters taste like the memory of a whole, peaceful world. Quench my torment!',
       arcanist:
-        'Astral Elf... The Starlight Spire fell when my sanity broke. Let frost meet magma and shatter the First Seal!',
+        'High Elf of the Silver Spire... Let clear frost meet ancient fire and shatter the First Seal!',
       pathfinder:
-        'Wind of the Emerald Plains, carried all the way to the Caldera. Let us see if a mortal arrow can pierce primordial obsidian!',
+        'Wind of the Emerald Plains, carried all the way to the Caldera. Let us see if a steadfast arrow can wake the dawn!',
       shadowblade:
-        'You smell of Malakor’s whispers, Duskborn—yet you hunt them. Slay me, and face the Void Sovereign waiting in Zone 2!',
+        'Champion of the Sky... You answer the prayers of every darkened town. Break my chains and face the Dusk beyond the Rift!',
     },
   },
 };
@@ -93,9 +97,9 @@ export function getBossIntro(
 ): { epithet: string; quote: string } | null {
   if (zoneTier > 1 && bossId === 'ignis_boss') {
     return {
-      epithet: `Rift Sovereign of Zone ${zoneTier}`,
+      epithet: `Dusk Sovereign of Horizon ${zoneTier}`,
       quote:
-        'You broke the First Seal and stepped into the Endless Rift. Every fractured timeline converges here—and none have survived its sovereign!',
+        'You relit the First Dawnfire of Ilyria, yet deeper frontiers still lie beneath the Creeping Dusk. Prove your fellowship can carry the light even further!',
     };
   }
   const entry = BOSS_DIALOGUES[bossId];
@@ -121,41 +125,41 @@ export const WORLD_CHRONICLE_ACTS: StoryAct[] = [
   {
     id: 'act_1',
     actNumber: 'ACT I',
-    title: 'The Flickering Bastion',
+    title: 'A Lantern in Ordinary Hands',
     subtitle: 'Solhaven Sanctuary & Emerald Plains',
     unlockBiome: 'plains',
     unlockHint: 'Explore the Emerald Plains to unlock',
-    summary: 'The last keystone fortress holds back the drifting hexes as beasts grow restless.',
-    body: 'Three centuries after the Night of the Seventh Crack, the great Aether Spire of Solhaven begins to flicker. Across the Emerald Plains, Aether shards congeal into fierce Emerald Slimes, Timber Wolves once bonded to the Sylvan Kin howl in madness, and Ashkin Goblin Raiders flee northward from the volcanic rim. As a newly sworn Hex-Walker, your first duty is to stabilize the borderlands and awaken the ancient Hex-Anchor Waypoints.',
+    summary: 'When the old Dawn Beacons dim, an ordinary traveler steps beyond the gates of Solhaven.',
+    body: 'As the Creeping Dusk steals across the continent of Ilyria, the trade roads beyond Solhaven Sanctuary fall eerily quiet. Millers at Oakhaven Windmills shutter their sails, merchants in the Aurelia Trade Quarter speak of restless beasts, and ordinary folk wonder if the age of heroes has passed. Carrying little more than courage and a traveler’s lantern, you set out onto the Emerald Plains—proving that the light returns wherever ordinary people refuse to give up on one another.',
   },
   {
     id: 'act_2',
     actNumber: 'ACT II',
-    title: 'Elegy of the Starwood',
-    subtitle: 'Whispering Mire & Crypt of Echoes',
+    title: 'Songs Beneath the Canopy',
+    subtitle: 'Whispering Mire & Northern Roads',
     unlockBiome: 'forest',
     unlockHint: 'Step into the Whispering Mire to unlock',
-    summary: 'The drowned homeland of the Astral Elves hides a tragic sacrifice.',
-    body: 'West of Solhaven lies the Whispering Mire—once the radiant Starwood tended by the Astral Elves. When the Hexagonal Lattice shattered, the Ley-Spire collapsed into cursed mist, twisting elder trees into Cursed Treants. Deep within the Crypt of Echoes, the High Archivist did not betray his people; he bound his own soul to the vault as the Warden of Echoes to keep the Rift’s madness from swallowing Solhaven.',
+    summary: 'Woodcutters, herbalists, and northern fishers wait for the road back to sunlit days.',
+    body: 'West of Solhaven lies the Whispering Mire—once the sunlit Starwood where elven scholars, herbalists, and logging families lived in quiet harmony. When the Dusk crept beneath the boughs, ancient trees turned sorrowful and the High Archivist sealed himself within the Crypt of Echoes to hold back the gloom. Liberating Timberfall Village and the Verdant Apothecary Shrine brings laughter back to the forest trails and opens the way toward the snowy northern ridges.',
   },
   {
     id: 'act_3',
     actNumber: 'ACT III',
-    title: 'The Golden Betrayal',
-    subtitle: 'Sunscorch Wastes & Sunken Obelisk',
+    title: 'Harbors & Golden Caravans',
+    subtitle: 'Shattered Coast & Sunscorch Wastes',
     unlockBiome: 'desert',
     unlockHint: 'Step into the Sunscorch Wastes to unlock',
-    summary: 'The true culprit behind the Hex Shattering rules an empire of dust.',
-    body: 'Beyond the eastern dunes rise the monuments of the Sun Dynasty, built in an ancient pact with the Khaz-Aether Dwarves. Here the truth of the Seventh Crack is carved in scorched gold: Pharaoh Khem-Ra betrayed the Runesmiths and pierced the Aether Core to claim immortality. His arrogance tore open the Endless Rift, cursed his kingdom to sand, and enslaved the dwarven Sunstone Golems under his undead reign as the Pharaoh Lich.',
+    summary: 'Sea bells and desert caravan trails reawaken as forgotten towns push back the Dusk.',
+    body: 'Along the southwest shore, Sapphire Harbor and the towering Aqueduct Bastion kept Ilyria’s trade alive until sea-storms and gloom silenced their lighthouses. To the east, Pharaoh Khem-Ra’s greed once drained the Sunscorch Wastes of its sunfire, leaving Saffron Caravan Oasis and Sunvein Quarry stranded in twilight. Step by step, your fellowship clears the roads, restores the waterworks, and returns prosperity to merchants, sailors, and stonecutters alike.',
   },
   {
     id: 'act_4',
     actNumber: 'ACT IV',
-    title: 'The Wyrm’s Burden & The Endless Rift',
-    subtitle: 'Obsidian Caldera & Beyond Zone 1',
+    title: 'Beyond the Creeping Dusk',
+    subtitle: 'Obsidian Caldera & Horizons Ahead',
     unlockBiome: 'volcano',
     unlockHint: 'Reach the Obsidian Caldera to unlock',
-    summary: 'Slaying Ignis frees a tormented guardian—and opens the infinite Echo Realms.',
-    body: 'At the southern scar of the continent waits Ignis, the Obsidian Wyrm—once the noble draconic Warden of the Aether Core. Corrupted by whispers from Void Sovereign Malakor across the Rift, Ignis burned his own sanity to hold the First Seal closed while Grandmaster Aether Vanguard held the Solhaven gate. To defeat Ignis at (0, 8) is an act of mercy and courage—breaking the First Seal and unveiling the Endless Rift Zones beyond.',
+    summary: 'Relight the First Dawnfire at (0, 8) and carry hope to distant realms still waiting for morning.',
+    body: 'At the southern rim of Ilyria lies the Obsidian Caldera—home to the resilient smiths of Cinderhearth and the warm springs of Emberstone Thermal Baths. Above them waits Ignis, the once-noble Guardian of the First Dawnfire, bound in chains by three centuries of encroaching gloom. Freeing Ignis at (0, 8) is both an act of mercy and a promise: as dawn breaks over all twelve towns of Ilyria, new frontiers beyond the horizon call for your party’s light.',
   },
 ];
