@@ -13,7 +13,7 @@ function makeIcon(iconName: string): React.FC<GameIconProps> {
     const px = Math.max(14, Math.round(size * 1.22));
     return (
       <img
-        src={`/assets/icons/${iconName}.png`}
+        src={`./assets/icons/${iconName}.png`}
         alt=""
         aria-hidden="true"
         draggable={false}
