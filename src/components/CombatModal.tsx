@@ -1,22 +1,19 @@
 import React, { useEffect, useState } from 'react';
+import { FastForward } from 'lucide-react';
 import {
   Bot,
-  Crown,
   Droplet,
   FlaskConical,
   Footprints,
   Gift,
   Layers,
-  Lock,
   Skull,
   Sparkles,
   Swords,
   Trophy,
 } from './GameIcons';
-import { getItemImage, MONSTER_ART } from '../data/artAssets';
+import { getItemImage } from '../data/artAssets';
 import { CARD_TIER_META } from '../data/cardData';
-import { getBossIntro } from '../data/loreData';
-import { SETTLEMENT_BY_ID } from '../data/settlementData';
 import { CLASSES, RARITY_META } from '../data/worldData';
 import { getActiveSkillRank, getScaledSkill } from '../engine/gameLogic';
 import { CombatState, PlayerState, Skill } from '../types/game';
@@ -28,6 +25,8 @@ interface CombatModalProps {
   player: PlayerState;
   anim: BattleAnimationState;
   isAnimating: boolean;
+  battleSpeed?: 1 | 2;
+  onToggleSpeed?: () => void;
   onAction: (
     action: { type: 'attack' } | { type: 'skill'; skill: Skill } | { type: 'potion'; kind: 'hp' | 'mp' }
   ) => void;
@@ -43,6 +42,8 @@ export const CombatModal: React.FC<CombatModalProps> = ({
   player,
   anim,
   isAnimating,
+  battleSpeed = 1,
+  onToggleSpeed,
   onAction,
   onToggleAuto,
   onFlee,
@@ -50,26 +51,9 @@ export const CombatModal: React.FC<CombatModalProps> = ({
   isDungeon = false,
   onOpenStorage,
 }) => {
+  const [showFullLog, setShowFullLog] = useState(false);
   const cls = CLASSES[player.classId];
-  const settlementIntro = combat?.liberationSettlementId
-    ? SETTLEMENT_BY_ID[combat.liberationSettlementId]
-    : null;
-  const bossIntro = combat
-    ? settlementIntro
-      ? {
-          epithet: `${settlementIntro.guardianTitle} — ${settlementIntro.name}`,
-          quote: settlementIntro.guardianQuote,
-        }
-      : getBossIntro(combat.monster.id, player.classId, player.currentZone)
-    : null;
-  const [introDismissedKey, setIntroDismissedKey] = useState<string | null>(null);
-  const showBossIntro = Boolean(
-    combat &&
-      bossIntro &&
-      combat.turn === 1 &&
-      combat.outcome === 'ongoing' &&
-      introDismissedKey !== `${combat.tileKey}_${combat.monster.id}_${combat.monsterMaxHp}`
-  );
+  const showBossIntro = false;
 
   useEffect(() => {
     if (!combat || !combat.autoBattle || combat.outcome !== 'ongoing' || isAnimating || showBossIntro) return;
@@ -92,10 +76,10 @@ export const CombatModal: React.FC<CombatModalProps> = ({
       } else {
         onAction({ type: 'attack' });
       }
-    }, 320);
+    }, Math.round(320 / battleSpeed));
 
     return () => window.clearTimeout(timer);
-  }, [combat, isAnimating, player.hp, player.mp, player.level, player.potions.hp, cls.skills, onAction]);
+  }, [combat, isAnimating, battleSpeed, showBossIntro, player.hp, player.mp, player.level, player.potions.hp, cls.skills, onAction]);
 
   if (!combat) return null;
 
@@ -108,44 +92,7 @@ export const CombatModal: React.FC<CombatModalProps> = ({
       maxWidth="760px"
     >
       <div className="combat-arena">
-        {/* CINEMATIC BOSS INTRO CUTSCENE (RACE-REACTIVE DIALOGUE) */}
-        {showBossIntro && bossIntro ? (
-          <div className="boss-cutscene-panel">
-            <div className="boss-cutscene-art-wrap">
-              {MONSTER_ART[combat.monster.id] && (
-                <img
-                  src={MONSTER_ART[combat.monster.id]}
-                  alt={combat.monster.name}
-                  className="boss-cutscene-img"
-                />
-              )}
-            </div>
-            <div className="boss-cutscene-body">
-              <div className="boss-cutscene-tag inline-ic">
-                <Crown size={14} color="#e6c278" /> {bossIntro.epithet}
-              </div>
-              <h2 className="boss-cutscene-name">
-                {combat.monster.name} <span className="lvl-pill danger">Lv.{combat.monster.level}</span>
-              </h2>
-              <blockquote className="boss-cutscene-quote">“{bossIntro.quote}”</blockquote>
-              <div className="muted small" style={{ marginBottom: 10 }}>
-                Addressing {player.name} ({cls.race} • {cls.element})
-              </div>
-              <button
-                type="button"
-                className="fantasy-btn gold-primary"
-                onClick={() =>
-                  setIntroDismissedKey(`${combat.tileKey}_${combat.monster.id}_${combat.monsterMaxHp}`)
-                }
-                autoFocus
-              >
-                <Swords size={16} /> DRAW WEAPON — BEGIN BATTLE
-              </button>
-            </div>
-          </div>
-        ) : (
-          <>
-            <BattleStage
+        <BattleStage
               biome={combat.monster.biome}
               player={player}
               monster={combat.monster}
@@ -156,13 +103,30 @@ export const CombatModal: React.FC<CombatModalProps> = ({
               anim={anim}
             />
 
-        <div className="combat-log compact">
-          {combat.log.slice(-5).map((line, i) => (
-            <div key={i} className="combat-log-line">
-              {line}
-            </div>
-          ))}
+        {/* Single-line Battle Ticker (expandable on demand — zero text wall!) */}
+        <div className="combat-ticker-bar">
+          <div className="combat-ticker-text">
+            {combat.log[combat.log.length - 1] ?? 'Choose your action!'}
+          </div>
+          {combat.log.length > 1 && (
+            <button
+              type="button"
+              className="link-btn"
+              onClick={() => setShowFullLog((v) => !v)}
+            >
+              {showFullLog ? 'Hide' : 'Log'}
+            </button>
+          )}
         </div>
+        {showFullLog && (
+          <div className="combat-log compact">
+            {combat.log.slice(-6).map((line, i) => (
+              <div key={i} className="combat-log-line">
+                {line}
+              </div>
+            ))}
+          </div>
+        )}
 
         {combat.outcome === 'ongoing' ? (
           <div className="combat-controls">
@@ -173,7 +137,7 @@ export const CombatModal: React.FC<CombatModalProps> = ({
                 disabled={isAnimating}
                 onClick={() => onAction({ type: 'attack' })}
               >
-                <Swords size={15} /> Basic Attack
+                <Swords size={15} /> Attack
               </button>
               {cls.skills.map((sk) => {
                 const locked = player.level < sk.unlockLevel;
@@ -192,7 +156,6 @@ export const CombatModal: React.FC<CombatModalProps> = ({
                   >
                     <span className="inline-ic">
                       <Sparkles size={13} /> {sk.name}
-                      {!locked && rank > 1 ? ` Lv.${rank}` : ''}
                     </span>
                     <small>
                       {locked
@@ -213,7 +176,7 @@ export const CombatModal: React.FC<CombatModalProps> = ({
                 disabled={isAnimating || player.potions.hp <= 0}
                 onClick={() => onAction({ type: 'potion', kind: 'hp' })}
               >
-                <FlaskConical size={14} color="#f87171" /> HP Potion ({player.potions.hp})
+                <FlaskConical size={14} color="#f87171" /> HP ({player.potions.hp})
               </button>
               <button
                 type="button"
@@ -221,29 +184,32 @@ export const CombatModal: React.FC<CombatModalProps> = ({
                 disabled={isAnimating || player.potions.mp <= 0}
                 onClick={() => onAction({ type: 'potion', kind: 'mp' })}
               >
-                <Droplet size={14} color="#60a5fa" /> MP Potion ({player.potions.mp})
+                <Droplet size={14} color="#60a5fa" /> MP ({player.potions.mp})
               </button>
               <button
                 type="button"
                 className={`btn ${combat.autoBattle ? 'accent' : 'subtle'}`}
                 onClick={onToggleAuto}
               >
-                <Bot size={14} /> Auto-Battle: {combat.autoBattle ? 'ON' : 'OFF'}
+                <Bot size={14} /> {combat.autoBattle ? 'Auto ON' : 'Auto'}
               </button>
-              {onOpenStorage && (
+              {onToggleSpeed && (
+                <button
+                  type="button"
+                  className={`btn ${battleSpeed === 2 ? 'accent' : 'subtle'}`}
+                  onClick={onToggleSpeed}
+                  title="Toggle Battle Speed"
+                >
+                  <FastForward size={14} /> {battleSpeed}x
+                </button>
+              )}
+              {onOpenStorage && !isDungeon && (
                 <button
                   type="button"
                   className="btn subtle"
-                  disabled={isDungeon}
-                  title={
-                    isDungeon
-                      ? 'Personal Storage cannot be opened inside Dungeons'
-                      : 'Open Personal Storage (allowed during normal map combat)'
-                  }
                   onClick={onOpenStorage}
                 >
-                  {isDungeon ? <Lock size={14} /> : <Gift size={14} />}{' '}
-                  {isDungeon ? 'Storage (Locked)' : 'Storage'}
+                  <Gift size={14} /> Bag
                 </button>
               )}
               <button
@@ -265,9 +231,9 @@ export const CombatModal: React.FC<CombatModalProps> = ({
                 </div>
                 <div className="reward-stats">
                   <span>+{combat.rewards.exp} EXP</span>
-                  <span>+{combat.rewards.gold} Gold</span>
+                  <span>+{combat.rewards.gold}G</span>
                   {(combat.rewards.enhanceCores ?? 0) > 0 && (
-                    <span style={{ color: '#fbbf24' }}>+{combat.rewards.enhanceCores} Enhancement Core</span>
+                    <span style={{ color: '#fbbf24' }}>+{combat.rewards.enhanceCores} Core</span>
                   )}
                   {combat.rewards.leveledUp && <span className="lvl-up-tag">LEVEL UP!</span>}
                 </div>
@@ -275,7 +241,7 @@ export const CombatModal: React.FC<CombatModalProps> = ({
                   <div className="reward-item" style={{ borderColor: '#eab308', background: 'rgba(20, 83, 45, 0.35)' }}>
                     <span className="reward-item-left">
                       <Sparkles size={15} color="#fde047" />
-                      <strong>TOWN LIBERATED: {combat.rewards.liberatedTownName} shines in morning light!</strong>
+                      <strong>{combat.rewards.liberatedTownName} Liberated!</strong>
                     </span>
                     <span style={{ color: '#fde047', fontWeight: 700 }}>RADIANT</span>
                   </div>
@@ -297,7 +263,7 @@ export const CombatModal: React.FC<CombatModalProps> = ({
                       <strong>{combat.rewards.item.name}</strong>
                     </span>
                     <span style={{ color: RARITY_META[combat.rewards.item.rarity].color }}>
-                      [{RARITY_META[combat.rewards.item.rarity].label}]
+                      {RARITY_META[combat.rewards.item.rarity].label}
                     </span>
                   </div>
                 )}
@@ -318,12 +284,12 @@ export const CombatModal: React.FC<CombatModalProps> = ({
                         />
                       )}
                       <strong className="inline-ic">
-                        <Layers size={14} /> Card Drop: {combat.rewards.card.name}
-                        {combat.rewards.cardIsNew ? ' (NEW!)' : ' (Star Up!)'}
+                        <Layers size={14} /> {combat.rewards.card.name}
+                        {combat.rewards.cardIsNew ? ' (NEW)' : ' (+★)'}
                       </strong>
                     </span>
                     <span style={{ color: CARD_TIER_META[combat.rewards.card.tier].color, fontWeight: 800 }}>
-                      [{combat.rewards.card.tier}]
+                      {combat.rewards.card.tier}
                     </span>
                   </div>
                 )}
@@ -332,19 +298,17 @@ export const CombatModal: React.FC<CombatModalProps> = ({
             {combat.outcome === 'defeat' && (
               <div className="reward-box defeat">
                 <div className="reward-title inline-ic">
-                  <Skull size={18} color="#f87171" /> Defeated — Auto-Respawned at Solhaven Sanctuary
+                  <Skull size={18} color="#f87171" /> Defeated — Respawned at Solhaven
                 </div>
-                <p>
-                  Lost 1% EXP of current level (no de-level, no gold or item loss). Respawned immediately with 100% HP &amp; MP (no invulnerability window).
+                <p style={{ margin: '4px 0 0', fontSize: '0.82rem' }}>
+                  -1% EXP • HP &amp; MP Restored
                 </p>
               </div>
             )}
             <button type="button" className="btn primary full" onClick={onClose} autoFocus>
-              Return to World Map
+              Continue
             </button>
           </div>
-        )}
-          </>
         )}
       </div>
     </ModalDialog>

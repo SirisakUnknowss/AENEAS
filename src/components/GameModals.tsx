@@ -1,7 +1,6 @@
 import React, { useState } from 'react';
 import {
   BedDouble,
-  BookOpen,
   Castle,
   CheckCircle2,
   Coins,
@@ -10,7 +9,6 @@ import {
   Dices,
   Dna,
   Droplet,
-  Flag,
   FlaskConical,
   Gem,
   Gift,
@@ -427,29 +425,36 @@ export const TownModal: React.FC<TownModalProps> = ({
       {townTab === 'services' ? (
         <div className="town-grid">
           <div className="town-card" style={{ borderColor: dailyAvailable ? '#e6c278' : undefined }}>
-            <h3 className="inline-ic"><Gift size={16} color="#e6c278" /> Daily Aether Supply</h3>
-            <p>Claim once per day: <strong>+1 Boss Seal Key</strong> (unlocks Regional Dungeons), Full STA, +2 Tickets, +{500 * player.currentZone}G &amp; +14% EXP!</p>
+            <h3 className="inline-ic"><Gift size={16} color="#e6c278" /> Daily Supply</h3>
+            <div className="compact-chip-row">
+              <span className="lore-chip">+1 Key</span>
+              <span className="lore-chip">Full STA</span>
+              <span className="lore-chip">+2 Tickets</span>
+              <span className="lore-chip">+{500 * player.currentZone}G</span>
+            </div>
             <button
               type="button"
               className={`btn full ${dailyAvailable ? 'accent' : 'subtle'}`}
               disabled={!dailyAvailable}
               onClick={onClaimDaily}
             >
-              <Sparkles size={15} /> {dailyAvailable ? 'Claim Daily Supply (+1 Key)' : 'Claimed Today — Return Tomorrow'}
+              <Sparkles size={15} /> {dailyAvailable ? 'Claim Daily' : 'Claimed'}
             </button>
           </div>
 
           <div className="town-card">
             <h3 className="inline-ic"><BedDouble size={16} color="#60a5fa" /> Dawnlight Inn</h3>
-            <p>Rest beneath the Aether spire to restore 100% HP and MP free of charge.</p>
+            <div className="compact-chip-row">
+              <span className="lore-chip">100% HP &amp; MP</span>
+              <span className="lore-chip">Free</span>
+            </div>
             <button type="button" className="btn primary full" onClick={onRest}>
-              <Sparkles size={15} /> Rest & Full Restore (Free)
+              <Sparkles size={15} /> Rest (Free)
             </button>
           </div>
 
           <div className="town-card">
-            <h3 className="inline-ic"><FlaskConical size={16} color="#f87171" /> Mira’s Apothecary</h3>
-            <p>Stock up on restoration elixirs and Stamina draughts for deep expeditions.</p>
+            <h3 className="inline-ic"><FlaskConical size={16} color="#f87171" /> Apothecary</h3>
             <div className="town-btn-col">
               <button
                 type="button"
@@ -457,7 +462,7 @@ export const TownModal: React.FC<TownModalProps> = ({
                 disabled={player.gold < 25}
                 onClick={() => onBuyPotion('hp')}
               >
-                <FlaskConical size={14} color="#f87171" /> Buy HP Potion (+1) — 25G (Owned: {player.potions.hp})
+                <FlaskConical size={14} color="#f87171" /> HP Potion • 25G ({player.potions.hp})
               </button>
               <button
                 type="button"
@@ -465,7 +470,7 @@ export const TownModal: React.FC<TownModalProps> = ({
                 disabled={player.gold < 20}
                 onClick={() => onBuyPotion('mp')}
               >
-                <Droplet size={14} color="#60a5fa" /> Buy MP Potion (+1) — 20G (Owned: {player.potions.mp})
+                <Droplet size={14} color="#60a5fa" /> MP Potion • 20G ({player.potions.mp})
               </button>
               <button
                 type="button"
@@ -473,14 +478,13 @@ export const TownModal: React.FC<TownModalProps> = ({
                 disabled={elixirsLeftToday <= 0 || player.gold < 60 || player.stamina >= player.maxStamina}
                 onClick={onBuyStaminaElixir}
               >
-                <Zap size={14} color="#4ade80" /> Stamina Elixir (+35 STA) — 60G ({elixirsLeftToday}/2 left today)
+                <Zap size={14} color="#4ade80" /> +35 STA • 60G ({elixirsLeftToday}/2)
               </button>
             </div>
           </div>
 
           <div className="town-card">
-            <h3 className="inline-ic"><Dices size={16} color="#fbbf24" /> Relic Chest & Quests</h3>
-            <p>Roll random gear, enhance items, or check the Solhaven Quest Board.</p>
+            <h3 className="inline-ic"><Dices size={16} color="#fbbf24" /> Services</h3>
             <div className="town-btn-col">
               <button
                 type="button"
@@ -488,23 +492,23 @@ export const TownModal: React.FC<TownModalProps> = ({
                 disabled={player.gold < boxCost}
                 onClick={onBuyMysteryBox}
               >
-                <Dices size={14} /> Open Relic Chest ({boxCost}G)
+                <Dices size={14} /> Relic Chest ({boxCost}G)
               </button>
               <button type="button" className="btn subtle full" onClick={onOpenInventory}>
-                <Hammer size={14} /> Enhance (+5 Max) &amp; Sell Gear
+                <Hammer size={14} /> Enhance &amp; Bag
               </button>
               {onOpenMine && (
                 <button type="button" className="btn subtle full" onClick={onOpenMine}>
-                  <Gem size={14} /> Blacksmith Elemental Imbue &amp; Mine
+                  <Gem size={14} /> Mine &amp; Imbue
                 </button>
               )}
               {onOpenMarket && (
                 <button type="button" className="btn subtle full" onClick={onOpenMarket}>
-                  <Coins size={14} /> Merchant NPC — Central Market
+                  <Coins size={14} /> Central Market
                 </button>
               )}
               <button type="button" className="btn subtle full" onClick={onOpenQuests}>
-                <ScrollText size={14} /> Open Quest Board
+                <ScrollText size={14} /> Quests
               </button>
             </div>
           </div>
@@ -598,25 +602,21 @@ export const QuestModal: React.FC<QuestModalProps> = ({
                   </span>{' '}
                   <strong>{q.title}</strong>
                 </div>
-                <span className="quest-lvl">Req Lv.{q.levelReq}</span>
+                <span className="quest-lvl">Lv.{q.levelReq}</span>
               </div>
-              <p className="quest-desc">{q.description}</p>
               <div className="quest-meta">
-                <span>Issuer: {q.giver}</span>
                 <span>
-                  Rewards: +{q.rewardExp} EXP • +{q.rewardGold}G
-                  {q.rewardItemRarity ? ` • ${q.rewardItemRarity.toUpperCase()} Gear` : ''}
+                  +{q.rewardExp} EXP • +{q.rewardGold}G
+                  {q.rewardItemRarity ? ` • ${q.rewardItemRarity.toUpperCase()}` : ''}
                 </span>
-              </div>
-              <div className="quest-foot">
                 {active?.turnedIn ? (
                   <span className="status-pill done inline-ic">
-                    <CheckCircle2 size={14} /> Completed & Claimed
+                    <CheckCircle2 size={13} /> Done
                   </span>
                 ) : active ? (
-                  <>
+                  <div className="inline-ic" style={{ gap: 6 }}>
                     <span className="status-pill active">
-                      Progress: {active.progress} / {q.targetCount}
+                      {active.progress}/{q.targetCount}
                     </span>
                     {active.completed && (
                       <button
@@ -624,10 +624,10 @@ export const QuestModal: React.FC<QuestModalProps> = ({
                         className="btn xs accent"
                         onClick={() => onTurnInQuest(q.id)}
                       >
-                        <Gift size={13} /> Claim Reward
+                        <Gift size={13} /> Claim
                       </button>
                     )}
-                  </>
+                  </div>
                 ) : (
                   <button
                     type="button"
@@ -635,11 +635,7 @@ export const QuestModal: React.FC<QuestModalProps> = ({
                     disabled={locked}
                     onClick={() => onAcceptQuest(q.id)}
                   >
-                    {locked ? (
-                      <span className="inline-ic"><Lock size={12} /> Requires Lv.{q.levelReq}</span>
-                    ) : (
-                      'Accept Quest'
-                    )}
+                    {locked ? `Lv.${q.levelReq}` : 'Accept'}
                   </button>
                 )}
               </div>
@@ -771,107 +767,70 @@ export const CharacterModal: React.FC<CharacterModalProps> = ({
             </div>
           </div>
 
-          <div className="stat-panel lore-panel">
-            <h3 className="inline-ic"><BookOpen size={15} color="#e6c278" /> Origin, Element & Latent Power</h3>
-            <div className="lore-tags-row">
-              <span className="lore-chip inline-ic"><Dna size={12} /> Race: {cls.race}</span>
-              <span className="lore-chip inline-ic"><Sparkles size={12} /> Element: {cls.element}</span>
-              <span className="lore-chip inline-ic"><Flag size={12} /> {cls.homeland}</span>
-            </div>
-            <div className="hero-latent-pill" style={{ borderColor: cls.color }}>
-              <strong>{cls.passiveName}:</strong> {cls.passiveDesc}
-            </div>
-            <p className="lore-text">{cls.backstory}</p>
-            <p className="lore-link-text">
-              <strong>World Tie:</strong> {cls.worldConnection}
-            </p>
-          </div>
-
           <div className="stat-panel">
             <h3>
-              Passive &amp; Active Skills
-              <span className="points-badge">
-                {skillPoints > 0 ? `${skillPoints} Skill Point${skillPoints > 1 ? 's' : ''} (SP)` : '0 SP (+1 per Lv)'}
-              </span>
+              Skills
+              <span className="points-badge">{skillPoints} SP</span>
             </h3>
 
             <div className="skill-badge-list">
-              {/* INNATE PASSIVE SKILL (UPGRADEABLE LV.1 -> LV.5) */}
-              <div className="skill-badge-row passive-upgrade-row">
+              {/* INNATE PASSIVE SKILL (COMPACT 1-ROW) */}
+              <div className="skill-compact-row passive-upgrade-row">
                 <div className="skill-orb" style={{ borderColor: cls.color }}>
                   <Shield size={16} color={cls.color} />
                 </div>
-                <div className="skill-badge-info">
-                  <div className="skill-top">
-                    <span className="inline-ic">
-                      <span className="skill-type-tag passive">PASSIVE</span>
-                      <strong>{cls.passiveName}</strong>
-                      <span className="skill-rank-pill">Lv.{passiveRank}/{MAX_SKILL_RANK}</span>
-                    </span>
-                    <span className="skill-cost-pill">Potency {passivePowerPct}%</span>
+                <div className="skill-compact-meta">
+                  <div className="skill-compact-title">
+                    <span className="skill-type-tag passive">P</span>
+                    <strong>{cls.passiveName}</strong>
+                    <span className="skill-rank-pill">Lv.{passiveRank}/{MAX_SKILL_RANK}</span>
                   </div>
-                  <div className="muted small">{cls.passiveDesc}</div>
-                  <div className="skill-upgrade-foot">
-                    <span className="muted small">
-                      {passiveRank < MAX_SKILL_RANK
-                        ? `Next Rank: Potency ${passivePowerPct + 25}%`
-                        : 'Max Passive Mastery Reached'}
-                    </span>
-                    <button
-                      type="button"
-                      className="btn xs primary"
-                      disabled={skillPoints <= 0 || passiveRank >= MAX_SKILL_RANK}
-                      onClick={() => onUpgradeSkill('__passive__')}
-                    >
-                      {passiveRank >= MAX_SKILL_RANK ? 'MAX' : 'Upgrade Passive (1 SP)'}
-                    </button>
-                  </div>
+                  <div className="skill-compact-sub">Potency {passivePowerPct}%</div>
                 </div>
+                <button
+                  type="button"
+                  className="btn xs primary"
+                  disabled={skillPoints <= 0 || passiveRank >= MAX_SKILL_RANK}
+                  onClick={() => onUpgradeSkill('__passive__')}
+                >
+                  {passiveRank >= MAX_SKILL_RANK ? 'MAX' : '+1'}
+                </button>
               </div>
 
-              {/* 3 ACTIVE SKILLS (UPGRADEABLE LV.1 -> LV.5) */}
+              {/* 3 ACTIVE SKILLS (COMPACT 1-ROW) */}
               {cls.skills.map((sk) => {
                 const unlocked = player.level >= sk.unlockLevel;
                 const rank = getActiveSkillRank(player, sk.id);
                 const scaled = getScaledSkill(sk, rank);
-                const nextScaled = rank < MAX_SKILL_RANK ? getScaledSkill(sk, rank + 1) : null;
                 return (
-                  <div key={sk.id} className={`skill-badge-row ${unlocked ? '' : 'locked'}`}>
+                  <div key={sk.id} className={`skill-compact-row ${unlocked ? '' : 'locked'}`}>
                     <div className="skill-orb" style={{ borderColor: unlocked ? cls.color : undefined }}>
                       {unlocked ? <Sparkles size={16} color={cls.color} /> : <Lock size={15} color="#64748b" />}
                     </div>
-                    <div className="skill-badge-info">
-                      <div className="skill-top">
-                        <span className="inline-ic">
-                          <span className="skill-type-tag active">ACTIVE</span>
-                          <strong>{sk.name}</strong>
-                          {unlocked && <span className="skill-rank-pill">Lv.{rank}/{MAX_SKILL_RANK}</span>}
-                        </span>
-                        <span className="skill-cost-pill">
-                          {unlocked
-                            ? `${Math.round(scaled.multiplier * 100)}% PWR • ${scaled.mpCost} MP • CD ${scaled.cooldown}`
-                            : `Unlocks Lv.${sk.unlockLevel}`}
-                        </span>
+                    <div className="skill-compact-meta">
+                      <div className="skill-compact-title">
+                        <span className="skill-type-tag active">A</span>
+                        <strong>{sk.name}</strong>
+                        {unlocked && <span className="skill-rank-pill">Lv.{rank}/{MAX_SKILL_RANK}</span>}
                       </div>
-                      <div className="muted small">{sk.description}</div>
-                      {unlocked && (
-                        <div className="skill-upgrade-foot">
-                          <span className="muted small">
-                            {nextScaled
-                              ? `Next Lv.${rank + 1}: ${Math.round(nextScaled.multiplier * 100)}% PWR • ${nextScaled.mpCost} MP • CD ${nextScaled.cooldown}`
-                              : 'Max Active Mastery Reached'}
-                          </span>
-                          <button
-                            type="button"
-                            className="btn xs primary"
-                            disabled={skillPoints <= 0 || rank >= MAX_SKILL_RANK}
-                            onClick={() => onUpgradeSkill(sk.id)}
-                          >
-                            {rank >= MAX_SKILL_RANK ? 'MAX' : 'Upgrade Skill (1 SP)'}
-                          </button>
-                        </div>
-                      )}
+                      <div className="skill-compact-sub">
+                        {unlocked
+                          ? `${Math.round(scaled.multiplier * 100)}% • ${scaled.mpCost} MP • CD ${scaled.cooldown}`
+                          : `Lv.${sk.unlockLevel}`}
+                      </div>
                     </div>
+                    {unlocked ? (
+                      <button
+                        type="button"
+                        className="btn xs primary"
+                        disabled={skillPoints <= 0 || rank >= MAX_SKILL_RANK}
+                        onClick={() => onUpgradeSkill(sk.id)}
+                      >
+                        {rank >= MAX_SKILL_RANK ? 'MAX' : '+1'}
+                      </button>
+                    ) : (
+                      <span className="muted small">🔒</span>
+                    )}
                   </div>
                 );
               })}
@@ -1003,7 +962,6 @@ export const ZonePortalModal: React.FC<ZonePortalModalProps> = ({
   const levelReady = player.level >= zoneReq.minLevel;
   const exploreReady = explorePct >= zoneReq.minExplorePct;
   const sealsReady = brokenSeals.length >= REQUIRED_ZONE_BOSS_IDS.length;
-  const allReady = daysReady && levelReady && exploreReady && sealsReady;
   const zoneList = Array.from({ length: player.highestUnlockedZone + 1 }, (_, i) => i + 1);
 
   return (
@@ -1020,22 +978,7 @@ export const ZonePortalModal: React.FC<ZonePortalModalProps> = ({
           </div>
           <div className="lb-info">
             <div className="lb-title">
-              {currentMeta.nameTh} (Lv.{currentMeta.levelMin}–{currentMeta.levelMax}) • Keys: {player.bossSealKeys ?? 0}
-            </div>
-            <div className="muted small inline-ic">
-              {currentCleared ? (
-                <>
-                  <CheckCircle2 size={13} color="#4ade80" /> Defeated {currentMeta.lastBossName}! The Rift to Zone {player.currentZone + 1} is open.
-                </>
-              ) : !allReady ? (
-                <>
-                  <Lock size={13} color="#f87171" /> Complete all 4 Ascension Gates below (each Dungeon takes {zoneReq.keysPerDungeon} Daily Boss Seal Key) to challenge {currentMeta.lastBossName}.
-                </>
-              ) : (
-                <>
-                  <Sparkles size={13} color="#e6c278" /> All Gates Cleared! Challenge {currentMeta.lastBossName} at (0, 8) to unlock Zone {player.currentZone + 1}.
-                </>
-              )}
+              Z{player.currentZone} (Lv.{currentMeta.levelMin}–{currentMeta.levelMax}) • Keys: {player.bossSealKeys ?? 0}
             </div>
             <div className="seal-checklist">
               <span className={`seal-chip ${daysReady ? 'broken' : ''}`}>

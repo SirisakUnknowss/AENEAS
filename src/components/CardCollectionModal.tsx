@@ -187,21 +187,13 @@ export const CardCollectionModal: React.FC<CardCollectionModalProps> = ({
         {tab === 'sets' ? (
           <div className="card-sets-panel">
             <div className="sets-summary-banner">
-              <div>
-                <h3 className="inline-ic" style={{ margin: '0 0 4px' }}>
-                  <Trophy size={16} /> Collection Set Bonuses ({bonus.completedSetCount} / {setProgressList.length} Completed)
-                </h3>
-                <p className="muted small" style={{ margin: 0 }}>
-                  Complete themed Card Categories to unlock permanent combat stats, Gold/EXP multipliers, Skill DMG boosts, and Summon Tickets!
-                </p>
-              </div>
+              <h3 className="inline-ic" style={{ margin: 0 }}>
+                <Trophy size={16} /> Sets ({bonus.completedSetCount}/{setProgressList.length})
+              </h3>
               <div className="sets-active-totals">
                 {bonus.goldPct > 0 && <span className="set-bonus-pill active">+{bonus.goldPct}% Gold</span>}
                 {bonus.expPct > 0 && <span className="set-bonus-pill active">+{bonus.expPct}% EXP</span>}
-                {bonus.skillDmgPct > 0 && <span className="set-bonus-pill active">+{bonus.skillDmgPct}% Skill DMG</span>}
-                {bonus.goldPct === 0 && bonus.expPct === 0 && bonus.skillDmgPct === 0 && (
-                  <span className="muted small">Complete any set below to activate bonus multipliers</span>
-                )}
+                {bonus.skillDmgPct > 0 && <span className="set-bonus-pill active">+{bonus.skillDmgPct}% Skill</span>}
               </div>
             </div>
 
@@ -237,10 +229,6 @@ export const CardCollectionModal: React.FC<CardCollectionModalProps> = ({
                           {completed ? 'COMPLETED' : `${current} / ${target}`}
                         </span>
                       </div>
-
-                      <p className="muted small" style={{ margin: '4px 0 8px' }}>
-                        {set.description}
-                      </p>
 
                       <div className="set-progress-bar">
                         <div className="set-progress-fill" style={{ width: `${pct}%` }} />

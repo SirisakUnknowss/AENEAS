@@ -24,6 +24,7 @@ export interface BattleAnimationState {
   playerAnim: 'idle' | 'lunge' | 'hit' | 'heal';
   monsterAnim: 'idle' | 'lunge' | 'hit' | 'defeated';
   floats: FloatingText[];
+  shake?: 'light' | 'heavy';
 }
 
 interface BattleStageProps {
@@ -54,7 +55,7 @@ export const BattleStage: React.FC<BattleStageProps> = ({
   const mHpPct = Math.max(0, Math.min(100, Math.round((monsterHp / monsterMaxHp) * 100)));
 
   return (
-    <div className={`battle-stage biome-${biome}`}>
+    <div className={`battle-stage biome-${biome} ${anim.shake ? `stage-shake-${anim.shake}` : ''}`}>
       <div className="stage-sky" />
       <div className="stage-horizon" />
       <div className="stage-ground" />

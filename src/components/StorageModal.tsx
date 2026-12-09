@@ -55,10 +55,7 @@ export const StorageModal: React.FC<StorageModalProps> = ({
         <div style={{ padding: 24, textAlign: 'center' }}>
           <Lock size={32} style={{ color: '#f87171', marginBottom: 8 }} />
           <div>
-            <strong>Storage is locked inside Dungeons!</strong>
-          </div>
-          <div className="muted small" style={{ marginTop: 4 }}>
-            คลังส่วนตัวเปิดได้ทุกที่ (รวมถึงระหว่างต่อสู้ในแผนที่ทั่วไป) ยกเว้นภายในดันเจี้ยน
+            <strong>Locked in Dungeons</strong>
           </div>
         </div>
       ) : (
@@ -66,22 +63,18 @@ export const StorageModal: React.FC<StorageModalProps> = ({
           <div
             style={{
               display: 'flex',
-              justifyContent: 'space-between',
+              justifyContent: 'flex-end',
               alignItems: 'center',
               marginBottom: 10,
               gap: 8,
-              flexWrap: 'wrap',
             }}
           >
-            <span className="muted small">
-              ลากวางเพื่อจัดเรียงเอง (ไม่มีจัดเรียงอัตโนมัติ) • อุปกรณ์และหินธาตุไม่ซ้อนกอง • ไอเทมทั่วไปซ้อนสูงสุด 99 ชิ้น
-            </span>
             <button
               className="btn primary"
               disabled={player.gold < expandCost}
               onClick={onExpand}
             >
-              <Coins size={13} /> Expand +10 Slots ({expandCost}G)
+              <Coins size={13} /> +10 Slots ({expandCost}G)
             </button>
           </div>
 

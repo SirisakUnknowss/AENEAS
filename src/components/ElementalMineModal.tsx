@@ -121,10 +121,6 @@ export const ElementalMineModal: React.FC<ElementalMineModalProps> = ({
 
       {tab === 'mine' ? (
         <div>
-          <div className="muted small" style={{ marginBottom: 10 }}>
-            เหมืองเดียวสำหรับทุกเลเวลและทุกอาชีพ • ไม่มี Stamina / ตั๋ว • จุดขุดสุ่มแยกผู้เล่น • ทุกคนมีโอกาสได้ Legendary (Common 3 / Rare 5 / Epic 10 / Legendary 20 ครั้ง)
-          </div>
-
           <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, 1fr)', gap: 10 }}>
             {nodes.map((node) => {
               const meta = ELEMENTAL_STONE_META[node.element];
@@ -232,9 +228,6 @@ export const ElementalMineModal: React.FC<ElementalMineModalProps> = ({
         </div>
       ) : (
         <div>
-          <div className="muted small" style={{ marginBottom: 10 }}>
-            เปลี่ยนธาตุอาวุธผ่านช่างตีเหล็ก • ค่าบริการ {imbueFee} Gold ต่อครั้ง • อาวุธจะเรืองแสงตามสีธาตุที่ใส่
-          </div>
           {weapon ? (
             <div
               style={{

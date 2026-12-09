@@ -17,14 +17,12 @@ const BOT_SEED: Array<{ name: string; classId: ClassId; level: number; pos: Axia
 ];
 
 const CHAT_LINES = [
-  'Just helped liberate Oakhaven Windmills—the wheat fields look so bright again!',
-  'LFM Crypt of Echoes dungeon! Need 1 Paladin or Tide Oracle.',
-  'Saffron Caravan Oasis is open for trade—great prices on Solar Crystals!',
-  'Nothing beats resting at Emberstone Thermal Baths after a long expedition.',
-  'Hit +6 enhancement on my Runic Warhammer at Solhaven Forge!',
-  'Ignis waits at (0, 8). Relight the First Dawnfire to open Horizon 2!',
-  'Remember to visit all 12 ancient towns across Ilyria—every town blessing stacks!',
-  'Tip: Liberated towns become instant Fast-Travel waypoints too.',
+  'Oakhaven liberated!',
+  'LFM Crypt dungeon!',
+  'Solar Crystals at Oasis!',
+  'Hit +6 at Solhaven Forge!',
+  'Heading to Ignis (0, 8)!',
+  'All 12 town blessings stack!',
 ];
 
 export class SimulatedMMOTransport implements MMOTransport {
@@ -53,7 +51,7 @@ export class SimulatedMMOTransport implements MMOTransport {
       id: `sys_welcome_${Date.now()}`,
       sender: 'SYSTEM',
       channel: 'system',
-      text: 'Welcome to AENEAS — Beyond the Creeping Dusk! 6 fellow travelers are exploring Ilyria.',
+      text: '6 travelers online in Ilyria.',
       timestamp: Date.now(),
     });
 
@@ -91,7 +89,7 @@ export class SimulatedMMOTransport implements MMOTransport {
         text: line,
         timestamp: Date.now(),
       });
-    }, 11500);
+    }, 45000);
 
     return () => {
       window.clearInterval(moveTimer);

@@ -1,26 +1,25 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { LayoutGrid, Volume2, VolumeX } from 'lucide-react';
 import {
   Backpack,
   BookOpen,
   Castle,
-  CloudFog,
   Coins,
   Compass,
   Gem,
   Gift,
   Home,
   Layers,
-  Map,
   MessageSquare,
   RotateCcw,
   ScrollText,
   Send,
   Sparkles,
-  Sun,
   Swords,
   User,
   Users,
 } from './components/GameIcons';
+import { soundFx } from './engine/soundFx';
 import {
   ANCIENT_SETTLEMENTS,
   SETTLEMENT_BY_ID,
@@ -44,7 +43,6 @@ import {
   addCardToCollection,
   CARD_COLLECTION_SETS,
   evaluateCardSets,
-  GACHA_CARDS,
   rollGachaCard,
 } from './data/cardData';
 import { CLASS_AVATAR } from './data/artAssets';
@@ -95,6 +93,7 @@ import { SettlementModal } from './components/SettlementModal';
 import { WikiModal } from './components/WikiModal';
 import { HeroSelectScreen } from './components/HeroSelectScreen';
 import { MainMenu } from './components/MainMenu';
+import { ModalDialog } from './components/ModalDialog';
 import {
   CharacterModal,
   InventoryModal,
@@ -247,6 +246,10 @@ export function App() {
   const [showMine, setShowMine] = useState(false);
   const [showStorage, setShowStorage] = useState(false);
   const [showMarket, setShowMarket] = useState(false);
+  const [showMoreMenu, setShowMoreMenu] = useState(false);
+  const [showMobileChat, setShowMobileChat] = useState(false);
+  const [muted, setMuted] = useState<boolean>(() => soundFx.isMuted());
+  const [battleSpeed, setBattleSpeed] = useState<1 | 2>(1);
   const [activeSettlementId, setActiveSettlementId] = useState<string | null>(null);
   const [lastGachaPull, setLastGachaPull] = useState<GachaPullResult[]>([]);
 
@@ -438,102 +441,129 @@ export function App() {
         return;
       }
 
-      // Allow instant warp to unlocked waypoint, or move up to 2 hexes if already discovered (smooth UX)
+      // Allow instant warp to unlocked waypoint, or move up to 2 hexes — if further, smart-step 2 hexes toward target!
       const canWarp = Boolean(tile.waypointUnlocked);
+      let destTile = tile;
       if (!canWarp && dist > 2) {
-        pushToast('Move up to 2 hexes at a time (or click an unlocked Waypoint to fast travel).');
-        return;
+        let bestStep: HexTile | null = null;
+        let bestTargetDist = dist;
+        for (const candidate of Object.values(tiles)) {
+          if (!candidate.discovered) continue;
+          const stepDist = hexDistance(player.pos, { q: candidate.q, r: candidate.r });
+          if (stepDist >= 1 && stepDist <= 2) {
+            const rem = hexDistance({ q: candidate.q, r: candidate.r }, { q: tile.q, r: tile.r });
+            if (rem < bestTargetDist) {
+              bestTargetDist = rem;
+              bestStep = candidate;
+            }
+          }
+        }
+        if (!bestStep) {
+          pushToast('Explore closer to reach that hex.');
+          return;
+        }
+        destTile = bestStep;
+        setSelectedTileKey(destTile.key);
       }
 
+      soundFx.playStep();
+
       // Update player position & reveal Fog of War
-      setPlayer((p) => ({ ...p, pos: { q: tile.q, r: tile.r } }));
-      transportRef.current?.broadcastPosition({ q: tile.q, r: tile.r }, player.level);
+      setPlayer((p) => ({ ...p, pos: { q: destTile.q, r: destTile.r } }));
+      transportRef.current?.broadcastPosition({ q: destTile.q, r: destTile.r }, player.level);
 
       setTiles((prev) => {
-        const revealed = revealAround(prev, { q: tile.q, r: tile.r }, 2);
-        if (tile.feature === 'waypoint' && !tile.waypointUnlocked) {
-          pushToast(`Waypoint Unlocked: ${tile.name}`);
-          pushSystemLog(`Unlocked ${tile.name}! You can now fast-travel here anytime.`);
+        const revealed = revealAround(prev, { q: destTile.q, r: destTile.r }, 2);
+        if (destTile.feature === 'waypoint' && !destTile.waypointUnlocked) {
+          soundFx.playCoin();
+          pushToast(`Waypoint Unlocked: ${destTile.name}`);
+          pushSystemLog(`Unlocked ${destTile.name}!`);
           return {
             ...revealed,
-            [tile.key]: { ...revealed[tile.key], waypointUnlocked: true },
+            [destTile.key]: { ...revealed[destTile.key], waypointUnlocked: true },
           };
         }
         return revealed;
       });
 
       const now = Date.now();
-      const onCooldown = tile.respawnAt && tile.respawnAt > now;
+      const onCooldown = destTile.respawnAt && destTile.respawnAt > now;
 
-      if (tile.feature === 'town') {
+      if (destTile.feature === 'town') {
         // Auto-heal lightly on entering town
+        soundFx.playHeal();
         setPlayer((p) => {
           const d = computeDerivedStats(p);
           return { ...p, hp: d.maxHp, mp: d.maxMp };
         });
-        pushToast('Entered Solhaven Sanctuary — HP & MP Fully Restored!');
-      } else if (tile.feature === 'settlement' && tile.settlementId) {
-        const sDef = SETTLEMENT_BY_ID[tile.settlementId];
-        const isLib = (player.liberatedSettlements?.[player.currentZone] ?? []).includes(tile.settlementId);
+        pushToast('Solhaven — HP & MP Restored!');
+      } else if (destTile.feature === 'settlement' && destTile.settlementId) {
+        const sDef = SETTLEMENT_BY_ID[destTile.settlementId];
+        const isLib = (player.liberatedSettlements?.[player.currentZone] ?? []).includes(destTile.settlementId);
         if (isLib) {
+          soundFx.playHeal();
           setPlayer((p) => {
             const d = computeDerivedStats(p);
             return { ...p, hp: d.maxHp, mp: d.maxMp };
           });
-          pushToast(`Entered ${sDef?.name ?? tile.name} — HP & MP Restored beneath sunlit banners!`);
+          pushToast(`${sDef?.shortName ?? destTile.name} — HP & MP Restored!`);
         } else {
-          pushToast(`Approached ${sDef?.name ?? tile.name} (Shrouded in Creeping Dusk)`);
+          pushToast(`${sDef?.shortName ?? destTile.name} (Shrouded)`);
         }
-        const sid = tile.settlementId;
+        const sid = destTile.settlementId;
         window.setTimeout(() => setActiveSettlementId(sid), 0);
-      } else if (tile.feature === 'landmark' && !tile.landmarkDiscovered) {
+      } else if (destTile.feature === 'landmark' && !destTile.landmarkDiscovered) {
+        soundFx.playCoin();
         const expGain = 65 * player.currentZone;
         const goldGain = 55 * player.currentZone;
         setTiles((prev) => ({
           ...prev,
-          [tile.key]: { ...prev[tile.key], landmarkDiscovered: true },
+          [destTile.key]: { ...prev[destTile.key], landmarkDiscovered: true },
         }));
         setPlayer((p) => {
           const withGold = { ...p, gold: p.gold + goldGain };
           const { nextPlayer } = applyExpAndLevelUp(withGold, expGain);
           return nextPlayer;
         });
-        pushToast(`NEW LOCATION DISCOVERED: ${tile.name}! (+${expGain} EXP, +${goldGain}G)`);
-        pushSystemLog(`[DISCOVERY] Explored ${tile.name}: ${tile.landmarkLore ?? ''} (+${expGain} EXP, +${goldGain}G)`, 'loot');
-      } else if (tile.feature === 'resource' && tile.resourceId && !onCooldown) {
+        pushToast(`Discovered ${destTile.name}! +${expGain} EXP • +${goldGain}G`);
+        pushSystemLog(`[DISCOVERY] ${destTile.name} (+${expGain} EXP, +${goldGain}G)`, 'loot');
+      } else if (destTile.feature === 'resource' && destTile.resourceId && !onCooldown) {
         if (player.stamina < 3) {
-          pushToast('Not enough Aether Stamina (3 STA needed to gather).');
+          pushToast('Need 3 STA to gather.');
           return;
         }
-        const res = RESOURCE_TEMPLATES[tile.resourceId];
+        soundFx.playCoin();
+        const res = RESOURCE_TEMPLATES[destTile.resourceId];
         const qty = player.classId === 'runesmith' ? 2 : 1;
         const goldAmt = player.classId === 'runesmith' ? Math.round(res.gold * 1.2) : res.gold;
         setTiles((prev) => ({
           ...prev,
-          [tile.key]: { ...prev[tile.key], respawnAt: now + 22000 },
+          [destTile.key]: { ...prev[destTile.key], respawnAt: now + 22000 },
         }));
         setPlayer((p) => {
-          const prevMat = p.materials?.[tile.resourceId!] ?? 0;
+          const prevMat = p.materials?.[destTile.resourceId!] ?? 0;
           const withMatAndGold: PlayerState = {
             ...p,
             stamina: Math.max(0, p.stamina - 3),
             gold: p.gold + goldAmt,
-            materials: { ...(p.materials ?? {}), [tile.resourceId!]: prevMat + qty },
-            quests: advanceQuestProgress(p.quests, 'gather', tile.biome),
+            materials: { ...(p.materials ?? {}), [destTile.resourceId!]: prevMat + qty },
+            quests: advanceQuestProgress(p.quests, 'gather', destTile.biome),
           };
           const { nextPlayer, leveledUp } = applyExpAndLevelUp(withMatAndGold, res.exp);
           if (leveledUp) {
-            pushSystemLog(`[LEVEL UP] You reached Lv.${nextPlayer.level}`, 'loot');
+            soundFx.playLevelUp();
+            pushSystemLog(`[LEVEL UP] Lv.${nextPlayer.level}!`, 'loot');
           }
           return nextPlayer;
         });
-        pushToast(`Harvested ${qty}x ${res.name}: +${goldAmt}G & +${res.exp} EXP`);
+        pushToast(`+${qty} ${res.name} • +${goldAmt}G • +${res.exp} EXP`);
       } else if (
-        (tile.feature === 'monster' || tile.feature === 'dungeon' || tile.feature === 'world_boss') &&
-        tile.monsterId &&
-        !onCooldown
+        (destTile.feature === 'monster' || destTile.feature === 'dungeon' || destTile.feature === 'world_boss') &&
+        destTile.monsterId &&
+        !onCooldown &&
+        destTile.key === tile.key
       ) {
-        triggerEncounter(tile);
+        triggerEncounter(destTile);
       }
     },
     [combat, player, pushToast, pushSystemLog, resetBattleAnim]
@@ -577,9 +607,16 @@ export function App() {
       }
 
       const isSelfAction = action.type === 'potion' || (pRes.damageDealt === 0 && (pRes.healAmount > 0 || pRes.shieldAmount > 0));
+      if (isSelfAction) {
+        soundFx.playHeal();
+      } else if (action.type === 'skill') {
+        soundFx.playSkill(pRes.isCrit);
+      } else {
+        soundFx.playSlash(pRes.isCrit);
+      }
       setBattleAnim({
         phase: 'player_act',
-        turnLabel: `Your Turn — ${pRes.actionLabel}`,
+        turnLabel: `${pRes.actionLabel}`,
         vfx: {
           id: floatIdRef.current++,
           type: pRes.vfxType,
@@ -588,9 +625,15 @@ export function App() {
         playerAnim: isSelfAction ? 'heal' : 'lunge',
         monsterAnim: pRes.nextCombat.outcome === 'victory' ? 'defeated' : pRes.damageDealt > 0 ? 'hit' : 'idle',
         floats: newFloats,
+        shake: pRes.isCrit ? 'heavy' : pRes.damageDealt > 0 ? 'light' : undefined,
       });
 
       if (pRes.nextCombat.outcome === 'victory') {
+        if (pRes.nextCombat.rewards?.leveledUp || combat.liberationSettlementId) {
+          soundFx.playLevelUp();
+        } else {
+          soundFx.playVictory();
+        }
         const tile = tiles[combat.tileKey];
         if (combat.liberationSettlementId) {
           const sDef = SETTLEMENT_BY_ID[combat.liberationSettlementId];
@@ -738,13 +781,14 @@ export function App() {
             playerAnim: 'idle',
             monsterAnim: 'defeated',
             vfx: undefined,
+            shake: undefined,
           }));
-        }, 520);
+        }, Math.round(520 / battleSpeed));
         animTimersRef.current.push(tEnd);
         return;
       }
 
-      // PHASE 2: Monster Turn (after 480ms)
+      // PHASE 2: Monster Turn
       const tMonster = window.setTimeout(() => {
         const mRes = resolveMonsterPhase(pRes.nextPlayer, pRes.nextCombat);
         setPlayer(mRes.nextPlayer);
@@ -752,6 +796,7 @@ export function App() {
 
         const mFloats: FloatingText[] = [];
         if (mRes.damageTaken > 0) {
+          soundFx.playHit();
           mFloats.push({
             id: floatIdRef.current++,
             target: 'player',
@@ -759,6 +804,7 @@ export function App() {
             tone: 'damage',
           });
         } else if (mRes.absorbed > 0) {
+          soundFx.playHeal();
           mFloats.push({
             id: floatIdRef.current++,
             target: 'player',
@@ -766,10 +812,13 @@ export function App() {
             tone: 'shield',
           });
         }
+        if (mRes.nextCombat.outcome === 'defeat') {
+          soundFx.playDefeat();
+        }
 
         setBattleAnim({
           phase: 'monster_act',
-          turnLabel: `Enemy Turn — ${combat.monster.name} attacks!`,
+          turnLabel: `${combat.monster.name} attacks!`,
           vfx: {
             id: floatIdRef.current++,
             type: 'claw',
@@ -778,6 +827,7 @@ export function App() {
           playerAnim: 'hit',
           monsterAnim: 'lunge',
           floats: mFloats,
+          shake: mRes.damageTaken > 0 ? 'light' : undefined,
         });
 
         const tIdle = window.setTimeout(() => {
@@ -785,19 +835,20 @@ export function App() {
             phase: 'idle',
             turnLabel:
               mRes.nextCombat.outcome === 'defeat'
-                ? 'Defeated...'
-                : 'Your Turn — Choose Action',
+                ? 'Defeated'
+                : 'Your Turn',
             playerAnim: 'idle',
             monsterAnim: 'idle',
             floats: [],
+            shake: undefined,
           });
-        }, 440);
+        }, Math.round(440 / battleSpeed));
         animTimersRef.current.push(tIdle);
-      }, 480);
+      }, Math.round(480 / battleSpeed));
 
       animTimersRef.current.push(tMonster);
     },
-    [combat, battleAnim.phase, clearAnimTimers, player, tiles, pushSystemLog]
+    [combat, battleAnim.phase, battleSpeed, clearAnimTimers, player, tiles, pushSystemLog]
   );
 
   // Inventory actions
@@ -1730,6 +1781,8 @@ export function App() {
 
   const activeQuests = player.quests.filter((q) => !q.turnedIn);
   const completedReadyCount = activeQuests.filter((q) => q.completed).length;
+  const unclaimedMailCount = player.mailbox?.filter((m) => !m.claimed).length ?? 0;
+  const moreBadgeCount = (player.gachaTickets ?? 0) + unclaimedMailCount + (player.highestUnlockedZone > player.currentZone ? 1 : 0);
   const unlockedWaypoints = Object.values(tiles).filter((t) => t.waypointUnlocked);
   const selectedTile = selectedTileKey ? tiles[selectedTileKey] : currentTile;
 
@@ -1763,22 +1816,29 @@ export function App() {
 
   return (
     <div className="game-shell">
-      {/* TOP HUD */}
+      {/* TOP HUD — Sleek & Compact */}
       <header className="top-hud">
         <div className="hud-brand">
           <button
             type="button"
             className="brand-badge"
             style={{ borderColor: cls.color }}
-            onClick={() => setShowChar(true)}
-            title="Open Hero Profile & Lore"
+            onClick={() => {
+              soundFx.playTap();
+              setShowChar(true);
+            }}
+            title="Hero Profile"
+            aria-label="Open Hero Profile"
           >
             <img src={CLASS_AVATAR[player.classId]} alt={cls.name} className="brand-avatar-img" />
+            {player.statPoints > 0 && <span className="avatar-badge-dot">{player.statPoints}</span>}
           </button>
-          <div>
-            <div className="brand-title">AENEAS</div>
+          <div className="brand-meta">
+            <div className="brand-title-row">
+              <span className="brand-title">{player.name}</span>
+              <span className="lvl-pill">Lv.{player.level}</span>
+            </div>
             <div className="brand-sub inline-ic">
-              <span>{player.name} • Lv.{player.level} {cls.name} •</span>
               <span className="gold-text inline-ic"><Coins size={12} /> {player.gold}G</span>
             </div>
           </div>
@@ -1797,99 +1857,106 @@ export function App() {
               <span className="bar-label">MP {player.mp}/{derived.maxMp}</span>
             </div>
           </div>
-          <div className="hud-bar-item">
+          <div className="hud-bar-item hide-xs">
             <div className="bar-wrap sm">
               <div className="bar-fill exp" style={{ width: `${Math.round((player.exp / player.expToNext) * 100)}%` }} />
-              <span className="bar-label">EXP {player.exp}/{player.expToNext}</span>
+              <span className="bar-label">EXP {Math.round((player.exp / player.expToNext) * 100)}%</span>
             </div>
           </div>
           <div className="hud-bar-item">
-            <div className="bar-wrap sm" title="Stamina (regenerates +1 every 5 min; refills via Daily Supply & Liberated Towns)">
+            <div className="bar-wrap sm" title="Stamina (+1 / 5m)">
               <div className="bar-fill sta" style={{ width: `${Math.round((player.stamina / player.maxStamina) * 100)}%` }} />
               <span className="bar-label">STA {player.stamina}/{player.maxStamina}</span>
             </div>
           </div>
         </div>
 
-        <nav className="hud-actions">
+        <nav className="hud-actions" aria-label="Primary Game Actions">
           <button
             type="button"
             className="hud-btn zone-btn"
-            onClick={() => setShowZones(true)}
-            title="Endless Rift Portal"
+            onClick={() => {
+              soundFx.playTap();
+              setShowZones(true);
+            }}
+            title="Zone Rift"
           >
-            <Sparkles size={15} /> Zone {player.currentZone}
+            <Sparkles size={15} /> <span>Z{player.currentZone}</span>
             {player.highestUnlockedZone > player.currentZone && (
-              <span className="notif-dot">NEW</span>
+              <span className="notif-dot">!</span>
             )}
           </button>
-          <button type="button" className="hud-btn" onClick={handleReturnTown} title="Return to Solhaven">
-            <Home size={15} /> Town
+
+          <button
+            type="button"
+            className="hud-btn desktop-only"
+            onClick={() => {
+              soundFx.playTap();
+              if (currentTile?.feature === 'town') setShowTown(true);
+              else handleReturnTown();
+            }}
+          >
+            {currentTile?.feature === 'town' ? <Castle size={15} /> : <Home size={15} />}
+            <span>{currentTile?.feature === 'town' ? 'Citadel' : 'Town'}</span>
+            {currentTile?.feature === 'town' && dailyAvailable && <span className="notif-dot">!</span>}
           </button>
-          {currentTile?.feature === 'town' && (
-            <button type="button" className="hud-btn highlight" onClick={() => setShowTown(true)}>
-              <Castle size={15} /> Citadel
-              {dailyAvailable && <span className="notif-dot">!</span>}
-            </button>
-          )}
-          {currentTile?.feature === 'settlement' && currentTile.settlementId && (
-            <button
-              type="button"
-              className="hud-btn highlight"
-              onClick={() => setActiveSettlementId(currentTile.settlementId!)}
-            >
-              {inLiberatedSettlement ? <Sun size={15} /> : <CloudFog size={15} />}{' '}
-              {SETTLEMENT_BY_ID[currentTile.settlementId]?.shortName ?? 'Town'}
-            </button>
-          )}
-          <button type="button" className="hud-btn" onClick={() => setShowInventory(true)}>
-            <Backpack size={15} /> Bag ({player.inventory.length})
+
+          <button
+            type="button"
+            className="hud-btn desktop-only"
+            onClick={() => {
+              soundFx.playTap();
+              setShowInventory(true);
+            }}
+          >
+            <Backpack size={15} /> <span>Bag</span>
           </button>
-          <button type="button" className="hud-btn" onClick={() => setShowStorage(true)} title="Personal Storage (100+ slots)">
-            <Gift size={15} /> Storage
-          </button>
-          <button type="button" className="hud-btn" onClick={() => setShowMine(true)} title="Elemental Mine & Blacksmith Imbue">
-            <Gem size={15} /> Mine
-          </button>
-          <button type="button" className="hud-btn" onClick={() => setShowMarket(true)} title="Central Market & Mailbox">
-            <Coins size={15} /> Market
-            {(player.mailbox?.filter((m) => !m.claimed).length ?? 0) > 0 && (
-              <span className="notif-dot">{player.mailbox?.filter((m) => !m.claimed).length}</span>
-            )}
-          </button>
-          <button type="button" className="hud-btn card-btn" onClick={() => setShowCards(true)}>
-            <Layers size={15} /> Cards ({Object.keys(player.cards ?? {}).length}/{GACHA_CARDS.length})
-            {(player.gachaTickets ?? 0) > 0 && (
-              <span className="notif-dot">{player.gachaTickets}</span>
-            )}
-          </button>
-          <button type="button" className="hud-btn" onClick={() => setShowQuests(true)}>
-            <ScrollText size={15} /> Quests
+
+          <button
+            type="button"
+            className="hud-btn desktop-only"
+            onClick={() => {
+              soundFx.playTap();
+              setShowQuests(true);
+            }}
+          >
+            <ScrollText size={15} /> <span>Quests</span>
             {completedReadyCount > 0 && <span className="notif-dot">{completedReadyCount}</span>}
           </button>
-          <button type="button" className="hud-btn" onClick={() => setShowCommunity(true)} title="Solhaven Plaza: Party, Guild & Vending">
-            <Users size={15} /> Plaza
-            {(player.partyMembers?.length ?? 0) > 0 && (
-              <span className="notif-dot">{(player.partyMembers?.length ?? 0) + 1}</span>
-            )}
-          </button>
-          <button type="button" className="hud-btn" onClick={() => setShowChronicle(true)}>
-            <BookOpen size={15} /> Lore
-          </button>
-          <button type="button" className="hud-btn" onClick={() => setShowWiki(true)} title="Adventurer's Wiki & Field Guide">
-            <Compass size={15} /> Wiki
-          </button>
-          <button type="button" className="hud-btn" onClick={() => setShowChar(true)}>
-            <User size={15} /> Hero
+
+          <button
+            type="button"
+            className="hud-btn desktop-only"
+            onClick={() => {
+              soundFx.playTap();
+              setShowChar(true);
+            }}
+          >
+            <User size={15} /> <span>Hero</span>
             {player.statPoints > 0 && <span className="notif-dot">{player.statPoints}</span>}
           </button>
+
+          <button
+            type="button"
+            className="hud-btn desktop-only"
+            onClick={() => {
+              soundFx.playTap();
+              setShowMoreMenu(true);
+            }}
+            title="All Systems"
+          >
+            <LayoutGrid size={15} /> <span>Menu</span>
+            {moreBadgeCount > 0 && <span className="notif-dot">{moreBadgeCount}</span>}
+          </button>
+
           <button
             type="button"
             className="hud-btn icon-only"
-            title="Return to Main Menu"
-            onClick={() => setScreen('menu')}
+            title={muted ? 'Unmute Sound' : 'Mute Sound'}
+            aria-label={muted ? 'Unmute sound effects' : 'Mute sound effects'}
+            onClick={() => setMuted(soundFx.toggleMute())}
           >
-            <RotateCcw size={15} />
+            {muted ? <VolumeX size={16} /> : <Volume2 size={16} />}
           </button>
         </nav>
       </header>
@@ -1908,22 +1975,135 @@ export function App() {
             centerRequestCounter={centerReq}
           />
 
-          {/* Zone Legend Overlay */}
+          {/* Compact Zone Pill */}
           <div className="zone-banner">
-            <Compass size={15} />
+            <Compass size={14} />
             <span>
-              <strong>{getZoneMeta(player.currentZone).nameTh}</strong> •{' '}
-              {BIOME_META[currentTile?.biome ?? 'town'].nameTh} • ({player.pos.q}, {player.pos.r}) •{' '}
+              <strong>Z{player.currentZone}</strong> • {BIOME_META[currentTile?.biome ?? 'town'].name} •{' '}
               <strong style={{ color: '#fde047' }}>
-                Towns {currentZoneLiberated.length}/{ANCIENT_SETTLEMENTS.length}
+                {currentZoneLiberated.length}/{ANCIENT_SETTLEMENTS.length}
               </strong>
             </span>
           </div>
 
-          {/* Waypoint Quick Warp Bar */}
+          {/* Ultra-Compact 1-Line Quest Pill (Top-Right, Tap to Open/Claim) */}
+          {activeQuests.length > 0 && (() => {
+            const topQ = activeQuests.find((q) => q.completed) ?? activeQuests[0];
+            const def = QUESTS.find((q) => q.id === topQ.questId);
+            if (!def) return null;
+            return (
+              <button
+                type="button"
+                className={`map-quest-pill ${topQ.completed ? 'ready' : ''}`}
+                onClick={() => {
+                  if (topQ.completed) {
+                    soundFx.playCoin();
+                    handleTurnInQuest(topQ.questId);
+                  } else {
+                    soundFx.playTap();
+                    setShowQuests(true);
+                  }
+                }}
+              >
+                {topQ.completed ? <Gift size={14} color="#fde047" /> : <ScrollText size={14} color="#fbbf24" />}
+                <span className="mq-title">{def.title}</span>
+                <span className="mq-prog">
+                  {topQ.completed ? 'Claim!' : `${topQ.progress}/${def.targetCount}`}
+                </span>
+              </button>
+            );
+          })()}
+
+          {/* Compact Floating Chat Button (Hidden until clicked — zero chat clutter!) */}
+          <button
+            type="button"
+            className="map-chat-fab"
+            title="World Chat"
+            aria-label="Open World Chat"
+            onClick={() => {
+              soundFx.playTap();
+              setShowMobileChat(true);
+            }}
+          >
+            <MessageSquare size={16} color="#4ade80" />
+            <span>{remotePlayers.length + 1}</span>
+          </button>
+
+          {/* Floating Quick-Action Context Pill (One-Tap Play!) */}
+          {(() => {
+            const tile = selectedTile && selectedTile.discovered ? selectedTile : currentTile;
+            if (!tile) return null;
+            const isHere = tile.key === currentTile?.key;
+            const st = tile.settlementId ? SETTLEMENT_BY_ID[tile.settlementId] : null;
+            const isLib = st ? currentZoneLiberated.includes(st.id) : false;
+            const mon =
+              tile.monsterId && tile.feature !== 'settlement'
+                ? scaleMonsterForZone(MONSTERS[tile.monsterId], player.currentZone)
+                : null;
+            const res = tile.resourceId ? RESOURCE_TEMPLATES[tile.resourceId] : null;
+
+            let actionLabel = isHere ? '' : tile.waypointUnlocked ? 'Warp' : 'Move';
+            let actionTone: 'primary' | 'accent' | 'danger' = 'primary';
+            let onQuickAction = () => handleMoveToTile(tile);
+
+            if (tile.feature === 'town' && isHere) {
+              actionLabel = dailyAvailable ? 'Citadel (!)' : 'Citadel';
+              actionTone = 'accent';
+              onQuickAction = () => setShowTown(true);
+            } else if (st && isHere) {
+              actionLabel = isLib ? 'Enter Town' : 'Liberate';
+              actionTone = isLib ? 'accent' : 'danger';
+              onQuickAction = () => setActiveSettlementId(st.id);
+            } else if (mon) {
+              const sta = tile.feature === 'world_boss' ? 25 : tile.feature === 'dungeon' ? 18 : 6;
+              actionLabel = `Fight (${sta} STA)`;
+              actionTone = 'danger';
+            } else if (res) {
+              actionLabel = 'Gather (3 STA)';
+              actionTone = 'accent';
+            }
+
+            if (!actionLabel) return null;
+
+            return (
+              <div className="map-action-dock">
+                <div className="map-action-info">
+                  <strong className="map-action-title">
+                    {mon
+                      ? `${mon.name} Lv.${mon.level}`
+                      : st
+                      ? st.shortName
+                      : res
+                      ? res.name
+                      : tile.name ?? BIOME_META[tile.biome].name}
+                  </strong>
+                  <span className="map-action-sub">
+                    {mon
+                      ? `${mon.element}`
+                      : st
+                      ? isLib
+                        ? st.blessingName
+                        : 'Shrouded'
+                      : res
+                      ? `+${res.gold}G`
+                      : BIOME_META[tile.biome].name}
+                  </span>
+                </div>
+                <button
+                  type="button"
+                  className={`btn xs ${actionTone === 'danger' ? 'danger-solid' : actionTone}`}
+                  onClick={onQuickAction}
+                >
+                  {mon ? <Swords size={13} /> : tile.feature === 'town' ? <Castle size={13} /> : <Compass size={13} />}
+                  {actionLabel}
+                </button>
+              </div>
+            );
+          })()}
+
+          {/* Compact Scrollable Waypoint Bar */}
           {unlockedWaypoints.length > 1 && (
             <div className="waypoint-bar">
-              <span className="wp-label inline-ic"><Compass size={13} /> Fast Travel:</span>
               {unlockedWaypoints.map((wp) => (
                 <button
                   key={wp.key}
@@ -1946,147 +2126,241 @@ export function App() {
 
           {toast && <div className="toast-pill">{toast}</div>}
         </section>
-
-        {/* RIGHT SIDEBAR: QUEST TRACKER, TILE INFO, WORLD CHAT */}
-        <aside className="side-panel">
-          {/* Active Quests */}
-          <div className="panel-card">
-            <div className="panel-head">
-              <h3 className="inline-ic"><ScrollText size={14} color="#fbbf24" /> Active Quests</h3>
-              <button type="button" className="link-btn" onClick={() => setShowQuests(true)}>
-                View All
-              </button>
-            </div>
-            {activeQuests.length === 0 ? (
-              <div className="muted small">No active quests. Click "View All" to accept bounties.</div>
-            ) : (
-              <div className="tracker-list">
-                {activeQuests.slice(0, 3).map((aq) => {
-                  const def = QUESTS.find((q) => q.id === aq.questId);
-                  if (!def) return null;
-                  return (
-                    <div key={aq.questId} className="tracker-item">
-                      <div className="tracker-title">
-                        <span>{def.title}</span>
-                        <span className={aq.completed ? 'done-text' : 'muted'}>
-                          {aq.progress}/{def.targetCount}
-                        </span>
-                      </div>
-                      {aq.completed && (
-                        <button
-                          type="button"
-                          className="btn xs accent full"
-                          onClick={() => handleTurnInQuest(aq.questId)}
-                        >
-                          <Gift size={13} /> Claim Reward
-                        </button>
-                      )}
-                    </div>
-                  );
-                })}
-              </div>
-            )}
-          </div>
-
-          {/* Selected Tile Inspector */}
-          {selectedTile && selectedTile.discovered && (
-            <div className="panel-card">
-              <div className="panel-head">
-                <h3 className="inline-ic"><Map size={14} color="#38bdf8" /> Hex Inspector</h3>
-                <span className="muted small">
-                  ({selectedTile.q}, {selectedTile.r})
-                </span>
-              </div>
-              <div className="inspector-body">
-                <div className="insp-title">
-                  {selectedTile.name ?? BIOME_META[selectedTile.biome].name}
-                </div>
-                <div className="muted small">{BIOME_META[selectedTile.biome].description}</div>
-                {selectedTile.feature === 'settlement' && selectedTile.settlementId && (() => {
-                  const st = SETTLEMENT_BY_ID[selectedTile.settlementId];
-                  if (!st) return null;
-                  const isLib = currentZoneLiberated.includes(st.id);
-                  return (
-                    <div className={`insp-tag ${isLib ? 'resource' : 'danger'}`}>
-                      <div className="inline-ic">
-                        {isLib ? <Sun size={13} /> : <CloudFog size={13} />}{' '}
-                        <strong>{st.category}</strong> • {isLib ? 'Liberated & Radiant' : 'Shrouded in Dusk'}
-                      </div>
-                      <div className="muted small" style={{ marginTop: 2 }}>
-                        Blessing: <strong>{st.blessingName}</strong> ({st.blessingDesc})
-                      </div>
-                      {selectedTile.key === currentTile?.key && (
-                        <button
-                          type="button"
-                          className="btn xs accent full"
-                          style={{ marginTop: 6 }}
-                          onClick={() => setActiveSettlementId(st.id)}
-                        >
-                          {isLib ? `Enter ${st.shortName} Market` : `Inspect & Liberate ${st.shortName}`}
-                        </button>
-                      )}
-                    </div>
-                  );
-                })()}
-                {selectedTile.monsterId && selectedTile.feature !== 'settlement' && (() => {
-                  const sm = scaleMonsterForZone(MONSTERS[selectedTile.monsterId], player.currentZone);
-                  return (
-                    <div className="insp-tag danger">
-                      <div className="inline-ic">
-                        <Swords size={13} /> <strong>{sm.name}</strong> ({sm.element} • Lv.{sm.level})
-                      </div>
-                      <div className="muted small" style={{ marginTop: 2 }}>
-                        Skill: {sm.signatureSkill.name} — {sm.signatureSkill.description}
-                      </div>
-                    </div>
-                  );
-                })()}
-                {selectedTile.feature === 'landmark' && selectedTile.landmarkLore && (
-                  <div className="insp-tag resource">
-                    <strong>{selectedTile.landmarkDiscovered ? 'Discovered Landmark' : 'Undiscovered Landmark'}</strong>
-                    <div className="muted small" style={{ marginTop: 2 }}>{selectedTile.landmarkLore}</div>
-                  </div>
-                )}
-                {selectedTile.resourceId && (
-                  <div className="insp-tag resource inline-ic">
-                    <Gem size={13} /> {RESOURCE_TEMPLATES[selectedTile.resourceId].name}
-                  </div>
-                )}
-              </div>
-            </div>
-          )}
-
-          {/* World Chat & Online Players */}
-          <div className="panel-card chat-card">
-            <div className="panel-head">
-              <h3 className="inline-ic"><MessageSquare size={14} color="#4ade80" /> World Chat</h3>
-              <span className="online-pill">
-                <Users size={12} /> {remotePlayers.length + 1} Online
-              </span>
-            </div>
-            <div className="chat-feed">
-              {chatMessages.map((m) => (
-                <div key={m.id} className={`chat-line ${m.channel}`}>
-                  <strong>{m.sender}:</strong> {m.text}
-                </div>
-              ))}
-              <div ref={chatEndRef} />
-            </div>
-            <form className="chat-form" onSubmit={handleSendChat}>
-              <input
-                type="text"
-                className="chat-input"
-                placeholder="Message World Chat..."
-                value={chatInput}
-                onChange={(e) => setChatInput(e.target.value)}
-              />
-              <button type="submit" className="icon-send" aria-label="Send message">
-                <Send size={14} />
-              </button>
-            </form>
-          </div>
-        </aside>
       </main>
+
+      {/* MOBILE BOTTOM NAVIGATION BAR */}
+      <nav className="mobile-bottom-nav" aria-label="Mobile Navigation">
+        <button
+          type="button"
+          className={`mb-nav-btn ${currentTile?.feature === 'town' ? 'accent' : ''}`}
+          onClick={() => {
+            soundFx.playTap();
+            if (currentTile?.feature === 'town') setShowTown(true);
+            else if (currentTile?.feature === 'settlement' && currentTile.settlementId) {
+              setActiveSettlementId(currentTile.settlementId);
+            } else {
+              handleReturnTown();
+            }
+          }}
+        >
+          {currentTile?.feature === 'town' ? <Castle size={18} /> : <Home size={18} />}
+          <span>{currentTile?.feature === 'town' ? 'Citadel' : 'Town'}</span>
+          {currentTile?.feature === 'town' && dailyAvailable && <span className="mb-dot">!</span>}
+        </button>
+
+        <button
+          type="button"
+          className="mb-nav-btn"
+          onClick={() => {
+            soundFx.playTap();
+            setShowInventory(true);
+          }}
+        >
+          <Backpack size={18} />
+          <span>Bag</span>
+        </button>
+
+        <button
+          type="button"
+          className="mb-nav-btn"
+          onClick={() => {
+            soundFx.playTap();
+            setShowQuests(true);
+          }}
+        >
+          <ScrollText size={18} />
+          <span>Quests</span>
+          {completedReadyCount > 0 && <span className="mb-dot">{completedReadyCount}</span>}
+        </button>
+
+        <button
+          type="button"
+          className="mb-nav-btn"
+          onClick={() => {
+            soundFx.playTap();
+            setShowChar(true);
+          }}
+        >
+          <User size={18} />
+          <span>Hero</span>
+          {player.statPoints > 0 && <span className="mb-dot">{player.statPoints}</span>}
+        </button>
+
+        <button
+          type="button"
+          className="mb-nav-btn"
+          onClick={() => {
+            soundFx.playTap();
+            setShowMoreMenu(true);
+          }}
+        >
+          <LayoutGrid size={18} />
+          <span>More</span>
+          {moreBadgeCount > 0 && <span className="mb-dot">{moreBadgeCount}</span>}
+        </button>
+      </nav>
+
+      {/* SYSTEMS MENU DRAWER (Clean Icon Grid for All Secondary Features) */}
+      <ModalDialog
+        open={showMoreMenu}
+        title="Adventurer Menu"
+        onClose={() => setShowMoreMenu(false)}
+        maxWidth="460px"
+      >
+        <div className="systems-icon-grid">
+          <button
+            type="button"
+            className="sys-tile"
+            onClick={() => {
+              setShowMoreMenu(false);
+              setShowCards(true);
+            }}
+          >
+            <Layers size={22} />
+            <span>Cards</span>
+            {(player.gachaTickets ?? 0) > 0 && <span className="sys-badge">{player.gachaTickets}</span>}
+          </button>
+
+          <button
+            type="button"
+            className="sys-tile"
+            onClick={() => {
+              setShowMoreMenu(false);
+              setShowMine(true);
+            }}
+          >
+            <Gem size={22} />
+            <span>Mine</span>
+          </button>
+
+          <button
+            type="button"
+            className="sys-tile"
+            onClick={() => {
+              setShowMoreMenu(false);
+              setShowMarket(true);
+            }}
+          >
+            <Coins size={22} />
+            <span>Market</span>
+            {unclaimedMailCount > 0 && <span className="sys-badge">{unclaimedMailCount}</span>}
+          </button>
+
+          <button
+            type="button"
+            className="sys-tile"
+            onClick={() => {
+              setShowMoreMenu(false);
+              setShowStorage(true);
+            }}
+          >
+            <Gift size={22} />
+            <span>Storage</span>
+          </button>
+
+          <button
+            type="button"
+            className="sys-tile"
+            onClick={() => {
+              setShowMoreMenu(false);
+              setShowCommunity(true);
+            }}
+          >
+            <Users size={22} />
+            <span>Plaza</span>
+          </button>
+
+          <button
+            type="button"
+            className="sys-tile"
+            onClick={() => {
+              setShowMoreMenu(false);
+              setShowZones(true);
+            }}
+          >
+            <Sparkles size={22} />
+            <span>Zone Rift</span>
+          </button>
+
+          <button
+            type="button"
+            className="sys-tile"
+            onClick={() => {
+              setShowMoreMenu(false);
+              setShowMobileChat(true);
+            }}
+          >
+            <MessageSquare size={22} />
+            <span>World Chat</span>
+          </button>
+
+          <button
+            type="button"
+            className="sys-tile"
+            onClick={() => {
+              setShowMoreMenu(false);
+              setShowChronicle(true);
+            }}
+          >
+            <BookOpen size={22} />
+            <span>Lore</span>
+          </button>
+
+          <button
+            type="button"
+            className="sys-tile"
+            onClick={() => {
+              setShowMoreMenu(false);
+              setShowWiki(true);
+            }}
+          >
+            <Compass size={22} />
+            <span>Guide</span>
+          </button>
+
+          <button
+            type="button"
+            className="sys-tile"
+            onClick={() => {
+              setShowMoreMenu(false);
+              setScreen('menu');
+            }}
+          >
+            <RotateCcw size={22} />
+            <span>Title</span>
+          </button>
+        </div>
+      </ModalDialog>
+
+      {/* MOBILE WORLD CHAT MODAL */}
+      <ModalDialog
+        open={showMobileChat}
+        title={`World Chat (${remotePlayers.length + 1} Online)`}
+        onClose={() => setShowMobileChat(false)}
+        maxWidth="480px"
+      >
+        <div className="mobile-chat-modal">
+          <div className="chat-feed">
+            {chatMessages.map((m) => (
+              <div key={m.id} className={`chat-line ${m.channel}`}>
+                <strong>{m.sender}:</strong> {m.text}
+              </div>
+            ))}
+          </div>
+          <form className="chat-form" onSubmit={handleSendChat}>
+            <input
+              type="text"
+              className="chat-input"
+              placeholder="Say something..."
+              value={chatInput}
+              onChange={(e) => setChatInput(e.target.value)}
+            />
+            <button type="submit" className="icon-send" aria-label="Send message">
+              <Send size={14} />
+            </button>
+          </form>
+        </div>
+      </ModalDialog>
 
       {/* MODALS */}
       <CombatModal
@@ -2094,6 +2368,8 @@ export function App() {
         player={player}
         anim={battleAnim}
         isAnimating={battleAnim.phase !== 'idle'}
+        battleSpeed={battleSpeed}
+        onToggleSpeed={() => setBattleSpeed((s) => (s === 1 ? 2 : 1))}
         onAction={handleCombatAction}
         onToggleAuto={() =>
           setCombat((c) => (c ? { ...c, autoBattle: !c.autoBattle } : null))

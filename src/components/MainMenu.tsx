@@ -1,5 +1,5 @@
-import React, { useState } from 'react';
-import { BookOpen, Compass, Play, Shield, Swords } from './GameIcons';
+import React from 'react';
+import { Compass, Play, Shield, Swords } from './GameIcons';
 import { CLASS_AVATAR, TITLE_BG_ART } from '../data/artAssets';
 import { CLASSES } from '../data/worldData';
 import { PlayerState } from '../types/game';
@@ -17,12 +17,11 @@ export const MainMenu: React.FC<MainMenuProps> = ({
   onContinue,
   onOpenWiki,
 }) => {
-  const [showLore, setShowLore] = useState(false);
   const savedCls = savedPlayer ? CLASSES[savedPlayer.classId] : null;
 
   return (
     <div className="fantasy-title-screen">
-      <img src={TITLE_BG_ART} alt="Solhaven Sanctuary of Ilyria" className="title-bg-img" />
+      <img src={TITLE_BG_ART} alt="Solhaven Sanctuary of Ilyria" className="title-bg-img" fetchPriority="high" decoding="async" />
       <div className="title-vignette" />
       <div className="title-embers" aria-hidden="true">
         <span />
@@ -36,9 +35,9 @@ export const MainMenu: React.FC<MainMenuProps> = ({
       <div className="title-content">
         <div className="title-crest">
           <div className="crest-ornament">
-            <Shield size={20} color="#e6c278" />
-            <span>THE RADIANT ALLIANCE OF SOLHAVEN</span>
-            <Swords size={20} color="#e6c278" />
+            <Shield size={18} color="#e6c278" />
+            <span>ILIRYA</span>
+            <Swords size={18} color="#e6c278" />
           </div>
           <h1 className="title-logo">AENEAS</h1>
           <div className="title-sub">BEYOND THE CREEPING DUSK</div>
@@ -53,9 +52,9 @@ export const MainMenu: React.FC<MainMenuProps> = ({
                 className="continue-thumb"
               />
               <div className="continue-meta">
-                <span className="continue-label">CONTINUE JOURNEY</span>
+                <span className="continue-label">CONTINUE</span>
                 <span className="continue-sub">
-                  {savedPlayer.name} • Lv.{savedPlayer.level} {savedCls.race} ({savedCls.element}) • Zone {savedPlayer.currentZone}
+                  {savedPlayer.name} • Lv.{savedPlayer.level} • Z{savedPlayer.currentZone}
                 </span>
               </div>
               <Play size={18} />
@@ -68,7 +67,7 @@ export const MainMenu: React.FC<MainMenuProps> = ({
             onClick={onStartNew}
           >
             <Swords size={18} />
-            <span>START ADVENTURE — CHOOSE YOUR HERO</span>
+            <span>{savedPlayer ? 'NEW ADVENTURE' : 'PLAY'}</span>
           </button>
 
           <button
@@ -76,47 +75,10 @@ export const MainMenu: React.FC<MainMenuProps> = ({
             className="fantasy-btn iron-subtle"
             onClick={onOpenWiki}
           >
-            <Compass size={17} />
-            <span>ADVENTURER&apos;S WIKI &amp; GUIDE</span>
-          </button>
-
-          <button
-            type="button"
-            className="fantasy-btn iron-subtle"
-            onClick={() => setShowLore((s) => !s)}
-          >
-            <BookOpen size={17} />
-            <span>{showLore ? 'HIDE WORLD CHRONICLE' : 'WORLD CHRONICLE'}</span>
+            <Compass size={16} />
+            <span>WIKI</span>
           </button>
         </div>
-
-        {showLore && (
-          <div className="title-lore-scroll">
-            <div className="scroll-head">
-              <Compass size={16} color="#e6c278" />
-              <strong>BEYOND THE CREEPING DUSK</strong>
-            </div>
-            <p>
-              Across the sunlit continent of <strong>Ilyria</strong>, twelve ancient towns once thrived along
-              its roads, harbors, and valleys. When the <strong>Creeping Dusk</strong> began to dim the old
-              Dawn Beacons from the southern Caldera, gates closed and markets fell silent—waiting for ordinary
-              travelers brave enough to carry a lantern back into the gloom.
-            </p>
-            <p>
-              Choose one of <strong>12 Radiant Heroes</strong>, gather steadfast companions in Solhaven Plaza,
-              liberate all <strong>12 ancient towns</strong> back into sunlit prosperity, and record all 1,000
-              Dawnlight Chronicles of Ilyria.
-            </p>
-          </div>
-        )}
-
-        <footer className="title-footer">
-          <span>12 RADIANT HEROES</span>
-          <span>•</span>
-          <span>12 ANCIENT TOWNS TO LIBERATE</span>
-          <span>•</span>
-          <span>1,000 DAWNLIGHT CHRONICLE CARDS</span>
-        </footer>
       </div>
     </div>
   );

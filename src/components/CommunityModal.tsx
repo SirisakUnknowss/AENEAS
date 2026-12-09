@@ -217,18 +217,12 @@ export const CommunityModal: React.FC<CommunityModalProps> = ({
       {tab === 'party' && (
         <div className="community-section">
           <div className="sets-summary-banner">
-            <div>
-              <h3 className="inline-ic" style={{ margin: '0 0 3px' }}>
-                <Users size={16} /> Active Party Roster ({party.length + 1} / 4 Heroes)
-              </h3>
-              <p className="muted small" style={{ margin: 0 }}>
-                Classic Ragnarok Even-Share Bonus: Each recruited party member grants <strong>+8% EXP</strong> and{' '}
-                <strong>+6% ATK/DEF</strong> in every battle!
-              </p>
-            </div>
+            <h3 className="inline-ic" style={{ margin: 0 }}>
+              <Users size={16} /> Party ({party.length + 1}/4)
+            </h3>
             <div className="sets-active-totals">
-              <span className="set-bonus-pill active">Party ATK/DEF +{party.length * 6}%</span>
-              <span className="set-bonus-pill active">Party EXP +{party.length * 8}%</span>
+              <span className="set-bonus-pill active">+{party.length * 6}% ATK/DEF</span>
+              <span className="set-bonus-pill active">+{party.length * 8}% EXP</span>
             </div>
           </div>
 

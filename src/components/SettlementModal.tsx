@@ -5,8 +5,6 @@ import {
   CloudFog,
   Coins,
   Compass,
-  Crown,
-  Gift,
   Shield,
   Sparkles,
   Sun,
@@ -85,18 +83,8 @@ export const SettlementModal: React.FC<SettlementModalProps> = ({
           <div className="settlement-hero-info">
             <div className="lore-tags-row">
               <span className="lore-chip inline-ic"><Compass size={12} /> {biome.name}</span>
-              <span className="lore-chip inline-ic"><Crown size={12} /> {settlement.category}</span>
               <span className="lore-chip">Lv.{scaledLevel}</span>
             </div>
-
-            <div className="settlement-npc-line">
-              <strong>{settlement.npcName}</strong>{' '}
-              <span className="muted small">({settlement.npcRole})</span>
-            </div>
-
-            <p className="settlement-story-text">
-              {isLiberated ? settlement.liberatedStory : settlement.shroudedStory}
-            </p>
 
             <div className={`settlement-blessing-box ${isLiberated ? 'active' : ''}`}>
               <div className="inline-ic" style={{ justifyContent: 'space-between', width: '100%' }}>
@@ -104,7 +92,7 @@ export const SettlementModal: React.FC<SettlementModalProps> = ({
                   <Sparkles size={13} /> <strong>{settlement.blessingName}</strong>
                 </span>
                 <span className={`status-pill ${isLiberated ? 'done' : ''}`}>
-                  {isLiberated ? 'ACTIVE BLESSING' : 'UNLOCKS ON LIBERATION'}
+                  {isLiberated ? 'ACTIVE' : 'LOCKED'}
                 </span>
               </div>
               <div className="muted small" style={{ marginTop: 3 }}>
@@ -125,28 +113,22 @@ export const SettlementModal: React.FC<SettlementModalProps> = ({
               />
               <div style={{ flex: 1 }}>
                 <div className="inline-ic">
-                  <span className="skill-type-tag active">DUSK WARDEN</span>
+                  <span className="skill-type-tag active">BOSS</span>
                   <strong>{settlement.guardianName}</strong>
                   <span className="skill-rank-pill">Lv.{scaledLevel}</span>
                 </div>
-                <div className="muted small" style={{ marginTop: 2 }}>{settlement.guardianTitle}</div>
-                <blockquote className="settlement-quote">“{settlement.guardianQuote}”</blockquote>
               </div>
             </div>
 
             <div className="settlement-reward-strip">
-              <span className="inline-ic">
-                <Gift size={13} /> <strong>Liberation Rewards:</strong>
-              </span>
               <span>+{settlement.liberationReward.exp * player.currentZone} EXP</span>
               <span className="gold-text">+{settlement.liberationReward.gold * player.currentZone}G</span>
-              <span>+{settlement.liberationReward.tickets} Summon Ticket(s)</span>
-              <span>Permanent Blessing + Town Market + Fast Travel</span>
+              <span>+{settlement.liberationReward.tickets} Tickets</span>
             </div>
 
             <div className="settlement-action-foot">
               <span className="muted small inline-ic">
-                <Zap size={13} /> Cost: {reqStamina} Stamina (You have {player.stamina}/{player.maxStamina} STA)
+                <Zap size={13} /> {reqStamina} STA ({player.stamina}/{player.maxStamina})
               </span>
               <button
                 type="button"
@@ -155,27 +137,22 @@ export const SettlementModal: React.FC<SettlementModalProps> = ({
                 onClick={() => onChallengeLiberation(settlement)}
               >
                 <Swords size={16} />
-                <span>LIBERATE {settlement.shortName} ({reqStamina} STA)</span>
+                <span>LIBERATE ({reqStamina} STA)</span>
               </button>
             </div>
           </div>
         ) : (
           <div className="settlement-services-wrap">
             <div className="settlement-service-bar">
-              <div>
-                <h3 className="inline-ic" style={{ margin: '0 0 2px' }}>
-                  <BedDouble size={15} /> Town Hearth &amp; Waypoint Active
-                </h3>
-                <p className="muted small" style={{ margin: 0 }}>
-                  You can now fast-travel to {settlement.name} anytime and rest for free beneath its sunlit lantern.
-                </p>
-              </div>
+              <h3 className="inline-ic" style={{ margin: 0 }}>
+                <BedDouble size={15} /> {settlement.shortName} Inn
+              </h3>
               <button
                 type="button"
                 className="btn primary"
                 onClick={() => onRestAtTown(settlement)}
               >
-                <Sparkles size={14} /> Rest &amp; Restore HP/MP (Free)
+                <Sparkles size={14} /> Rest (Free)
               </button>
             </div>
 

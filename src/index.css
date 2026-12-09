@@ -5358,3 +5358,937 @@ dialog.rpg-dialog {
     margin: 0 auto;
   }
 }
+
+
+/* ==========================================================================
+   MOBILE-FIRST OVERHAUL, COMPACT HUD, SYSTEMS DRAWER & COMBAT GAME-FEEL
+   ========================================================================== */
+
+/* Dynamic viewport height so mobile browser bars never clip bottom nav */
+.game-shell {
+  height: 100vh;
+  height: 100dvh;
+}
+
+/* Balanced headings & pretty body text (Modern Web Guidance) */
+h1, h2, h3 {
+  text-wrap: balance;
+}
+p, li {
+  text-wrap: pretty;
+}
+
+/* Touch targets >= 44px on coarse pointers (WCAG 2.5.5) */
+@media (pointer: coarse) {
+  .hud-btn,
+  .icon-btn,
+  .rpg-dialog-close,
+  .btn:not(.xs),
+  .mb-nav-btn,
+  .sys-tile {
+    min-height: 44px;
+    min-width: 44px;
+  }
+}
+
+/* Title Menu compact sub-actions row */
+.title-sub-actions {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
+}
+
+/* Hero Select collapsible lore */
+.select-header-spacer {
+  width: 90px;
+}
+.spotlight-lore-details {
+  border-radius: 6px;
+  background: rgba(14, 24, 19, 0.72);
+  border: 1px solid rgba(232, 198, 124, 0.28);
+  padding: 8px 12px;
+}
+.spotlight-lore-details summary {
+  cursor: pointer;
+  font-size: 0.78rem;
+  font-weight: 700;
+  color: #e6c278;
+  list-style: none;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  user-select: none;
+}
+.spotlight-lore-details summary::-webkit-details-marker {
+  display: none;
+}
+.spotlight-lore-details summary::after {
+  content: '▾';
+  margin-left: auto;
+  font-size: 0.85rem;
+  opacity: 0.75;
+}
+.spotlight-lore-details[open] summary::after {
+  content: '▴';
+}
+.spotlight-lore-details .spotlight-lore-box {
+  margin-top: 8px;
+  border: none;
+  background: transparent;
+  padding: 0;
+}
+
+/* Brand avatar badge dot */
+.brand-badge {
+  position: relative;
+  padding: 0;
+  overflow: visible;
+}
+.brand-avatar-img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  border-radius: 8px;
+  display: block;
+}
+.avatar-badge-dot {
+  position: absolute;
+  top: -5px;
+  right: -5px;
+  min-width: 18px;
+  height: 18px;
+  padding: 0 4px;
+  border-radius: 999px;
+  background: #ef4444;
+  color: #fff;
+  font-size: 0.65rem;
+  font-weight: 800;
+  display: grid;
+  place-items: center;
+  border: 1.5px solid #172d22;
+}
+.brand-meta {
+  min-width: 0;
+}
+.brand-title-row {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+/* Danger solid button */
+.btn.danger-solid {
+  background: linear-gradient(135deg, #dc2626, #991b1b);
+  border-color: rgba(252, 165, 165, 0.5);
+  color: #fff;
+}
+.btn.danger-solid:hover:not(:disabled) {
+  background: linear-gradient(135deg, #ef4444, #b91c1c);
+}
+
+/* Floating Map Quick-Action Dock (One-Tap Play!) */
+.map-action-dock {
+  position: absolute;
+  bottom: 14px;
+  left: 50%;
+  transform: translateX(-50%);
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 8px 10px 8px 14px;
+  border-radius: 999px;
+  background: rgba(16, 30, 22, 0.94);
+  border: 1.5px solid rgba(232, 198, 124, 0.65);
+  box-shadow: 0 10px 28px rgba(0, 0, 0, 0.55);
+  backdrop-filter: blur(8px);
+  z-index: 12;
+  max-width: calc(100% - 104px);
+}
+.map-action-dock .btn {
+  white-space: nowrap;
+  flex-shrink: 0;
+}
+
+.map-action-info {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+.map-action-title {
+  font-size: 0.82rem;
+  color: #fdf8ec;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.map-action-sub {
+  font-size: 0.68rem;
+  color: #c6d6c3;
+  white-space: nowrap;
+}
+
+/* Compact scrollable waypoint bar */
+.waypoint-bar {
+  position: absolute;
+  top: 50px;
+  left: 12px;
+  bottom: auto;
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  padding: 4px 6px;
+  border-radius: 999px;
+  background: rgba(16, 30, 22, 0.85);
+  border: 1px solid rgba(232, 198, 124, 0.35);
+  max-width: calc(100% - 24px);
+  overflow-x: auto;
+  flex-wrap: nowrap;
+  scrollbar-width: none;
+  z-index: 10;
+}
+.waypoint-bar::-webkit-scrollbar {
+  display: none;
+}
+.wp-chip {
+  flex-shrink: 0;
+  border-radius: 999px;
+  padding: 4px 10px;
+  font-size: 0.72rem;
+}
+
+/* Systems Menu Icon Grid */
+.systems-icon-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 10px;
+}
+.sys-tile {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  padding: 14px 8px;
+  border-radius: 10px;
+  border: 1px solid rgba(232, 198, 124, 0.35);
+  background: linear-gradient(180deg, rgba(32, 58, 44, 0.9), rgba(20, 38, 28, 0.95));
+  color: #fdf8ec;
+  font-size: 0.78rem;
+  font-weight: 700;
+  cursor: pointer;
+  transition: transform 0.12s ease, border-color 0.15s ease;
+}
+.sys-tile:hover {
+  border-color: #f0cc7a;
+  transform: translateY(-2px);
+}
+.sys-tile:active {
+  transform: scale(0.96);
+}
+.sys-badge {
+  position: absolute;
+  top: 6px;
+  right: 6px;
+  min-width: 18px;
+  height: 18px;
+  padding: 0 5px;
+  border-radius: 999px;
+  background: #ef4444;
+  color: #fff;
+  font-size: 0.66rem;
+  font-weight: 800;
+  display: grid;
+  place-items: center;
+}
+
+/* Mobile Chat Modal */
+.mobile-chat-modal {
+  display: flex;
+  flex-direction: column;
+  height: 55dvh;
+  max-height: 440px;
+}
+.mobile-chat-modal .chat-feed {
+  flex: 1;
+  min-height: 0;
+}
+
+/* Combat Ticker Bar (replaces verbose 5-line log wall) */
+.combat-ticker-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 7px 11px;
+  margin-bottom: 10px;
+  border-radius: 8px;
+  background: rgba(10, 20, 15, 0.82);
+  border: 1px solid rgba(232, 198, 124, 0.3);
+  font-size: 0.78rem;
+  color: #fef3c7;
+}
+.combat-ticker-text {
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  min-width: 0;
+  flex: 1;
+}
+
+/* Battle Screen Shake Animations (Game-Feel Juice!) */
+@keyframes stageShakeLight {
+  0%, 100% { transform: translate(0, 0); }
+  25% { transform: translate(-3px, 2px); }
+  50% { transform: translate(3px, -2px); }
+  75% { transform: translate(-2px, -1px); }
+}
+@keyframes stageShakeHeavy {
+  0%, 100% { transform: translate(0, 0); }
+  15% { transform: translate(-7px, 4px); }
+  30% { transform: translate(7px, -4px); }
+  45% { transform: translate(-5px, -3px); }
+  60% { transform: translate(5px, 3px); }
+  75% { transform: translate(-3px, 2px); }
+}
+.battle-stage.stage-shake-light {
+  animation: stageShakeLight 0.22s ease-out;
+}
+.battle-stage.stage-shake-heavy {
+  animation: stageShakeHeavy 0.34s ease-out;
+}
+
+/* Mobile Bottom Navigation Bar — hidden on desktop */
+.mobile-bottom-nav {
+  display: none;
+}
+
+/* ==========================================================================
+   MOBILE & TABLET RESPONSIVE BREAKPOINTS (<= 860px & <= 640px)
+   ========================================================================== */
+@media (max-width: 860px) {
+  .desktop-only {
+    display: none !important;
+  }
+
+  .top-hud {
+    padding: max(6px, env(safe-area-inset-top, 0px)) 10px 6px;
+    gap: 8px;
+    flex-wrap: nowrap;
+  }
+
+  .brand-badge {
+    width: 36px;
+    height: 36px;
+  }
+
+  .brand-title {
+    font-size: 0.82rem;
+    letter-spacing: 0.02em;
+  }
+
+  .hud-bars {
+    min-width: 0;
+    max-width: none;
+    gap: 4px;
+    flex: 1;
+  }
+
+  .bar-wrap.sm {
+    height: 17px;
+  }
+
+  .bar-label {
+    font-size: 0.6rem;
+  }
+
+  .hud-actions {
+    flex-wrap: nowrap;
+    gap: 5px;
+  }
+
+  .hud-btn {
+    padding: 6px 8px;
+    font-size: 0.74rem;
+  }
+
+  /* Full-bleed Map on Mobile — hide permanent sidebar! */
+  .game-main {
+    grid-template-columns: 1fr !important;
+    grid-template-rows: 1fr !important;
+  }
+
+  .side-panel {
+    display: none !important;
+  }
+
+  /* Show Fixed Mobile Bottom Navigation Bar */
+  .mobile-bottom-nav {
+    display: grid;
+    grid-template-columns: repeat(5, minmax(0, 1fr));
+    gap: 2px;
+    padding: 6px max(6px, env(safe-area-inset-right, 0px)) max(8px, env(safe-area-inset-bottom, 0px)) max(6px, env(safe-area-inset-left, 0px));
+    background: linear-gradient(180deg, #1b3426 0%, #112319 100%);
+    border-top: 1.5px solid rgba(222, 178, 84, 0.55);
+    box-shadow: 0 -6px 22px rgba(0, 0, 0, 0.45);
+    z-index: 25;
+  }
+
+  .mb-nav-btn {
+    position: relative;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 2px;
+    padding: 5px 2px;
+    border: none;
+    border-radius: 8px;
+    background: transparent;
+    color: #dbe7d8;
+    font-size: 0.68rem;
+    font-weight: 700;
+    cursor: pointer;
+    transition: background 0.15s ease, color 0.15s ease;
+  }
+
+  .mb-nav-btn:active {
+    background: rgba(232, 198, 124, 0.16);
+    color: #fde68a;
+  }
+
+  .mb-nav-btn.accent {
+    color: #fde68a;
+    background: rgba(217, 119, 6, 0.22);
+  }
+
+  .mb-dot {
+    position: absolute;
+    top: 2px;
+    right: calc(50% - 20px);
+    min-width: 16px;
+    height: 16px;
+    padding: 0 4px;
+    border-radius: 999px;
+    background: #ef4444;
+    color: #fff;
+    font-size: 0.62rem;
+    font-weight: 800;
+    display: grid;
+    place-items: center;
+  }
+
+  .map-zoom-controls {
+    bottom: 72px;
+    right: 10px;
+  }
+
+  .map-action-dock {
+    bottom: 12px;
+    max-width: calc(100% - 20px);
+    padding: 7px 8px 7px 12px;
+  }
+
+  .zone-banner {
+    top: 8px;
+    left: 8px;
+    padding: 5px 10px;
+    font-size: 0.72rem;
+  }
+
+  .waypoint-bar {
+    top: 42px;
+    left: 8px;
+    max-width: calc(100% - 16px);
+  }
+
+  .toast-pill {
+    top: auto;
+    bottom: 74px;
+    font-size: 0.78rem;
+    padding: 7px 14px;
+    max-width: calc(100% - 24px);
+    text-align: center;
+  }
+}
+
+@media (max-width: 560px) {
+  .hide-xs {
+    display: none !important;
+  }
+
+  .top-hud {
+    flex-wrap: wrap;
+    row-gap: 6px;
+  }
+
+  .hud-brand {
+    flex: 1;
+    min-width: 0;
+  }
+
+  .hud-bars {
+    order: 3;
+    flex: 1 0 100%;
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 5px;
+  }
+
+  /* Bottom-sheet style native dialogs on phones */
+  dialog.rpg-dialog {
+    width: 100% !important;
+    max-width: 100% !important;
+    margin: auto 0 0 0;
+    border-radius: 16px 16px 0 0;
+    border-bottom: none;
+  }
+
+  dialog.rpg-dialog[open] {
+    max-height: 92dvh;
+  }
+
+  .rpg-dialog-header {
+    padding: 12px 14px;
+  }
+
+  .rpg-dialog-title {
+    font-size: 0.94rem;
+  }
+
+  .rpg-dialog-body {
+    padding: 12px 14px max(16px, env(safe-area-inset-bottom, 0px));
+  }
+
+  /* Combat controls compact 2x2 grid on phones */
+  .combat-action-row {
+    grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
+    gap: 6px;
+  }
+
+  .combat-utility-row {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 6px;
+  }
+
+  .combat-utility-row .btn {
+    padding: 8px 6px;
+    font-size: 0.74rem;
+  }
+
+  /* Hero Select mobile layout */
+  .hero-select-screen {
+    padding: max(12px, env(safe-area-inset-top, 0px)) 12px max(20px, env(safe-area-inset-bottom, 0px));
+  }
+
+  .select-header-spacer {
+    display: none;
+  }
+
+  .select-title-block h1 {
+    font-size: 1.15rem;
+  }
+
+  .spotlight-frame {
+    max-width: 210px;
+    margin: 0 auto;
+  }
+
+  .spotlight-skills-row {
+    grid-template-columns: 1fr;
+  }
+
+  .spotlight-confirm-row {
+    flex-direction: column;
+  }
+
+  .fantasy-input {
+    min-width: 0;
+    width: 100%;
+  }
+
+  /* Main Menu mobile spacing */
+  .title-logo {
+    font-size: 2.6rem !important;
+  }
+
+  .title-menu-panel {
+    width: 100%;
+    padding: 14px !important;
+  }
+}
+
+/* Fix BattleStage responsiveness & MP bar legibility on mobile (<= 560px) */
+.mini-bar.mp-mini {
+  height: 15px;
+}
+
+@media (max-width: 560px) {
+  .battle-stage {
+    min-height: 225px;
+  }
+
+  .stage-hud-top {
+    padding: 8px 10px;
+    gap: 6px;
+  }
+
+  .stage-biome-pill,
+  .stage-turn-pill {
+    font-size: 0.68rem;
+    padding: 3px 8px;
+  }
+
+  .stage-arena {
+    grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
+    gap: 6px;
+    padding: 4px 8px 12px;
+  }
+
+  .battler {
+    min-width: 0;
+    width: 100%;
+    gap: 6px;
+  }
+
+  .battler-overhead {
+    width: 100%;
+    max-width: 100%;
+    min-width: 0;
+    padding: 5px 6px;
+  }
+
+  .battler-name {
+    font-size: 0.7rem;
+    flex-wrap: wrap;
+    row-gap: 2px;
+  }
+
+  .mini-bar {
+    height: 15px;
+  }
+
+  .mini-bar span {
+    font-size: 0.58rem;
+  }
+
+  .monster-sub-stat {
+    font-size: 0.58rem;
+  }
+
+  .stage-vs-emblem {
+    font-size: 1rem;
+  }
+
+  .hero-standee,
+  .monster-standee {
+    width: 72px !important;
+    height: 72px !important;
+    border-radius: 14px;
+  }
+
+  .monster-battler.boss .monster-standee,
+  .monster-battler.world-boss .monster-standee {
+    width: 80px !important;
+    height: 80px !important;
+  }
+
+  .map-action-dock {
+    width: calc(100% - 20px);
+    max-width: 370px;
+    justify-content: space-between;
+  }
+}
+
+/* Full-screen Map (No permanent text/chat sidebar on Desktop or Mobile!) */
+.game-main {
+  grid-template-columns: 1fr !important;
+  grid-template-rows: 1fr !important;
+}
+
+/* Compact 1-Line Quest Pill (Top-Right of Map) */
+.map-quest-pill {
+  position: absolute;
+  top: 12px;
+  right: 12px;
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  padding: 6px 12px;
+  border-radius: 999px;
+  background: rgba(16, 30, 22, 0.9);
+  border: 1px solid rgba(232, 198, 124, 0.45);
+  color: #fdf8ec;
+  font-size: 0.76rem;
+  font-weight: 600;
+  cursor: pointer;
+  backdrop-filter: blur(8px);
+  z-index: 10;
+  max-width: 240px;
+}
+.map-quest-pill.ready {
+  border-color: #fde047;
+  background: rgba(120, 74, 12, 0.92);
+  color: #fef08a;
+}
+.map-quest-pill .mq-title {
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.map-quest-pill .mq-prog {
+  font-family: 'JetBrains Mono', monospace;
+  font-size: 0.7rem;
+  color: #fde047;
+  flex-shrink: 0;
+}
+
+/* Floating Chat Toggle Button (Bottom-Left of Map — Click to Open Chat) */
+.map-chat-fab {
+  position: absolute;
+  bottom: 16px;
+  left: 14px;
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 8px 12px;
+  border-radius: 999px;
+  background: rgba(16, 30, 22, 0.9);
+  border: 1px solid rgba(232, 198, 124, 0.45);
+  color: #bbf7d0;
+  font-size: 0.75rem;
+  font-weight: 700;
+  cursor: pointer;
+  backdrop-filter: blur(8px);
+  z-index: 12;
+  box-shadow: 0 6px 18px rgba(0, 0, 0, 0.4);
+}
+.map-chat-fab:hover {
+  border-color: #4ade80;
+  background: rgba(24, 46, 34, 0.96);
+}
+
+@media (max-width: 860px) {
+  .map-quest-pill {
+    top: 8px;
+    right: 8px;
+    padding: 5px 9px;
+    font-size: 0.7rem;
+    max-width: 175px;
+  }
+
+  .map-chat-fab {
+    bottom: 72px;
+    left: 10px;
+    padding: 8px 11px;
+  }
+}
+
+/* ==========================================================================
+   HERO SELECT 3D FLIP CARD & CLEAN SPOTLIGHT-ON-TOP LAYOUT
+   ========================================================================== */
+.compact-spotlight {
+  grid-template-columns: 210px 1fr !important;
+  align-items: center;
+  gap: 16px !important;
+  padding: 14px 16px !important;
+}
+
+.hero-flip-card {
+  position: relative;
+  width: 100%;
+  max-width: 210px;
+  aspect-ratio: 1 / 1;
+  margin: 0 auto;
+  padding: 0;
+  border: none;
+  background: transparent;
+  perspective: 900px;
+  cursor: pointer;
+  display: block;
+}
+
+.hero-flip-inner {
+  position: relative;
+  width: 100%;
+  height: 100%;
+  transform-style: preserve-3d;
+  transition: transform 0.55s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.hero-flip-card.is-flipped .hero-flip-inner {
+  transform: rotateY(180deg);
+}
+
+.hero-flip-face {
+  position: absolute;
+  inset: 0;
+  backface-visibility: hidden;
+  -webkit-backface-visibility: hidden;
+  border-radius: 10px;
+  border: 2.5px solid #e6c278;
+  overflow: hidden;
+  box-shadow: 0 10px 26px rgba(0, 0, 0, 0.6);
+}
+
+.hero-flip-back {
+  transform: rotateY(180deg);
+  background: linear-gradient(180deg, rgba(20, 40, 30, 0.98), rgba(11, 24, 18, 0.99));
+  padding: 12px;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  text-align: left;
+  color: #fdf8ec;
+}
+
+.flip-hint-pill {
+  position: absolute;
+  top: 8px;
+  right: 8px;
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 3px 8px;
+  border-radius: 999px;
+  background: rgba(12, 24, 18, 0.88);
+  border: 1px solid rgba(232, 198, 124, 0.55);
+  color: #fde68a;
+  font-size: 0.68rem;
+  font-weight: 700;
+}
+
+.flip-hint-pill.static {
+  position: static;
+}
+
+.flip-back-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  font-family: 'Cinzel', serif;
+  font-size: 0.88rem;
+  color: #fde68a;
+}
+
+.flip-stat-bars {
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+}
+
+.flip-stat-row {
+  display: grid;
+  grid-template-columns: 46px 1fr 22px;
+  align-items: center;
+  gap: 6px;
+  font-size: 0.72rem;
+}
+
+.flip-stat-lbl {
+  font-weight: 700;
+  color: #dbe7d8;
+}
+
+.flip-stat-track {
+  height: 7px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.1);
+  overflow: hidden;
+}
+
+.flip-stat-fill {
+  height: 100%;
+  border-radius: 999px;
+  transition: width 0.3s ease;
+}
+
+.flip-stat-num {
+  text-align: right;
+  font-family: 'JetBrains Mono', monospace;
+  color: #fde68a;
+}
+
+.flip-passive-mini {
+  padding-top: 6px;
+  border-top: 1px solid rgba(232, 198, 124, 0.25);
+  text-align: center;
+}
+
+.flip-passive-tag {
+  font-size: 0.68rem;
+  font-weight: 700;
+  color: #e6c278;
+}
+
+.spotlight-quick-btns {
+  display: flex;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.popup-skill-list {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.sp-skill-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+@media (max-width: 780px) {
+  .compact-spotlight {
+    grid-template-columns: 1fr !important;
+  }
+
+  .hero-flip-card {
+    max-width: 185px;
+  }
+}
+
+/* Compact 1-Row Skill Cards & Town Chips (Zero Text Walls!) */
+.compact-chip-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 5px;
+  margin-bottom: 10px;
+}
+
+.skill-compact-row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 9px 11px;
+  border-radius: 8px;
+  background: rgba(16, 30, 22, 0.85);
+  border: 1px solid rgba(232, 198, 124, 0.25);
+}
+
+.skill-compact-row.locked {
+  opacity: 0.6;
+}
+
+.skill-compact-meta {
+  flex: 1;
+  min-width: 0;
+}
+
+.skill-compact-title {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
+  font-size: 0.84rem;
+}
+
+.skill-compact-sub {
+  font-size: 0.72rem;
+  color: #c6d6c3;
+  font-family: 'JetBrains Mono', monospace;
+  margin-top: 2px;
+}

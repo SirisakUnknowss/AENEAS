@@ -127,8 +127,6 @@ export const CentralMarketModal: React.FC<CentralMarketModalProps> = ({
     return true;
   });
 
-  const minPrice = filteredPool.length > 0 ? Math.min(...filteredPool.map((p) => p.price)) : 0;
-  const maxPrice = filteredPool.length > 0 ? Math.max(...filteredPool.map((p) => p.price)) : 0;
 
   return (
     <ModalDialog open={open} title="Central Market & Mailbox (ตลาดกลาง & กล่องจดหมาย)" onClose={onClose} maxWidth="840px">
@@ -182,10 +180,6 @@ export const CentralMarketModal: React.FC<CentralMarketModalProps> = ({
               <option value="wind">Wind (ลม)</option>
               <option value="earth">Earth (ดิน)</option>
             </select>
-          </div>
-
-          <div className="muted small" style={{ marginBottom: 8 }}>
-            Market Range: Min {minPrice}G / Max {maxPrice}G • สกุลเงินเดียว ไม่มีโอนเงินตรง • ยืนยันชื่อและราคาก่อนซื้อ
           </div>
 
           <div style={{ display: 'flex', flexDirection: 'column', gap: 8, maxHeight: 280, overflowY: 'auto' }}>
@@ -265,9 +259,6 @@ export const CentralMarketModal: React.FC<CentralMarketModalProps> = ({
 
       {tab === 'sell' && (
         <div>
-          <div className="muted small" style={{ marginBottom: 10 }}>
-            สูงสุด 5 ช่องขายต่อตัวละคร • ค่าธรรมเนียม 5% เมื่อขายสำเร็จ (ส่งเงินเข้ากล่องจดหมาย) • ประกาศไม่หมดอายุ ยกเลิกเองได้ • ไอเทมที่ลงขายจะถูกล็อก
-          </div>
           {abnormalWarning && (
             <div style={{ marginBottom: 10, padding: '8px 10px', borderRadius: 6, background: 'rgba(234, 179, 8, 0.16)', border: '1px solid #eab308', fontSize: 12 }}>
               ⚠️ {abnormalWarning}

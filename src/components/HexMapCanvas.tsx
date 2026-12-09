@@ -191,10 +191,15 @@ export const HexMapCanvas: React.FC<HexMapCanvasProps> = ({
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
   const containerRef = useRef<HTMLDivElement | null>(null);
 
-  const [camera, setCamera] = useState({ x: 0, y: 0, zoom: 1.08 });
+  const [camera, setCamera] = useState({ x: 0, y: 0, zoom: typeof window !== 'undefined' && window.innerWidth <= 768 ? 0.96 : 1.08 });
+  const cameraRef = useRef(camera);
+  cameraRef.current = camera;
+  const targetCamRef = useRef<{ x: number; y: number } | null>(null);
   const [hoveredTile, setHoveredTile] = useState<HexTile | null>(null);
   const [mousePos, setMousePos] = useState({ x: 0, y: 0 });
-  const dragRef = useRef({ dragging: false, moved: false, startX: 0, startY: 0, camX: 0, camY: 0 });
+  const dragRef = useRef({ dragging: false, moved: false, startX: 0, startY: 0, camX: 0, camY: 0, pointerId: -1 });
+  const activePointersRef = useRef<Map<number, { x: number; y: number }>>(new Map());
+  const pinchRef = useRef<{ initialDist: number; initialZoom: number; midX: number; midY: number; camX: number; camY: number } | null>(null);
 
   // Preload all painted portraits, monsters, terrain textures, UI parchment, and map emblems
   useEffect(() => {
@@ -215,10 +220,11 @@ export const HexMapCanvas: React.FC<HexMapCanvasProps> = ({
     });
   }, [tiles]);
 
+  // Smoothly pan camera to hero when centering or moving
   useEffect(() => {
     const p = axialToPixel(player.pos.q, player.pos.r, HEX_SIZE);
-    setCamera((c) => ({ ...c, x: -p.x * c.zoom, y: -p.y * c.zoom }));
-  }, [centerRequestCounter]);
+    targetCamRef.current = { x: -p.x * cameraRef.current.zoom, y: -p.y * cameraRef.current.zoom };
+  }, [centerRequestCounter, player.pos.q, player.pos.r]);
 
   const activeQuestTargets = new Set<string>();
   for (const aq of player.quests) {
@@ -288,6 +294,21 @@ export const HexMapCanvas: React.FC<HexMapCanvasProps> = ({
         grad.addColorStop(1, '#ae8d59');
         ctx.fillStyle = grad;
         ctx.fillRect(0, 0, w, h);
+      }
+
+      // Smooth camera glide when centering/moving
+      if (targetCamRef.current && !dragRef.current.dragging && !pinchRef.current) {
+        const cur = cameraRef.current;
+        const dx = targetCamRef.current.x - cur.x;
+        const dy = targetCamRef.current.y - cur.y;
+        if (Math.hypot(dx, dy) < 1.5) {
+          const finalX = targetCamRef.current.x;
+          const finalY = targetCamRef.current.y;
+          targetCamRef.current = null;
+          setCamera((c) => ({ ...c, x: finalX, y: finalY }));
+        } else {
+          setCamera((c) => ({ ...c, x: c.x + dx * 0.16, y: c.y + dy * 0.16 }));
+        }
       }
 
       ctx.translate(w / 2 + camera.x, h / 2 + camera.y);
@@ -636,6 +657,7 @@ export const HexMapCanvas: React.FC<HexMapCanvasProps> = ({
 
   const handleWheel = (e: React.WheelEvent<HTMLCanvasElement>) => {
     e.preventDefault();
+    targetCamRef.current = null;
     const factor = e.deltaY < 0 ? 1.1 : 0.91;
     setCamera((c) => ({
       ...c,
@@ -644,41 +666,99 @@ export const HexMapCanvas: React.FC<HexMapCanvasProps> = ({
   };
 
   const handlePointerDown = (e: React.PointerEvent<HTMLCanvasElement>) => {
+    e.currentTarget.setPointerCapture(e.pointerId);
+    targetCamRef.current = null;
+    activePointersRef.current.set(e.pointerId, { x: e.clientX, y: e.clientY });
+
+    if (activePointersRef.current.size === 2) {
+      // Begin pinch-to-zoom
+      const pts = Array.from(activePointersRef.current.values());
+      const dist = Math.hypot(pts[1].x - pts[0].x, pts[1].y - pts[0].y);
+      pinchRef.current = {
+        initialDist: Math.max(10, dist),
+        initialZoom: cameraRef.current.zoom,
+        midX: (pts[0].x + pts[1].x) / 2,
+        midY: (pts[0].y + pts[1].y) / 2,
+        camX: cameraRef.current.x,
+        camY: cameraRef.current.y,
+      };
+      dragRef.current.dragging = false;
+      dragRef.current.moved = true;
+      setHoveredTile(null);
+      return;
+    }
+
+    if (e.pointerType === 'touch') {
+      setHoveredTile(null);
+    }
+
     dragRef.current = {
       dragging: true,
       moved: false,
       startX: e.clientX,
       startY: e.clientY,
-      camX: camera.x,
-      camY: camera.y,
+      camX: cameraRef.current.x,
+      camY: cameraRef.current.y,
+      pointerId: e.pointerId,
     };
   };
 
   const handlePointerMove = (e: React.PointerEvent<HTMLCanvasElement>) => {
+    if (activePointersRef.current.has(e.pointerId)) {
+      activePointersRef.current.set(e.pointerId, { x: e.clientX, y: e.clientY });
+    }
+
+    // Two-finger pinch-to-zoom + pan
+    if (activePointersRef.current.size === 2 && pinchRef.current) {
+      const pts = Array.from(activePointersRef.current.values());
+      const dist = Math.hypot(pts[1].x - pts[0].x, pts[1].y - pts[0].y);
+      const midX = (pts[0].x + pts[1].x) / 2;
+      const midY = (pts[0].y + pts[1].y) / 2;
+      const scale = dist / pinchRef.current.initialDist;
+      const nextZoom = Math.min(2.1, Math.max(0.55, pinchRef.current.initialZoom * scale));
+      setCamera({
+        x: pinchRef.current.camX + (midX - pinchRef.current.midX),
+        y: pinchRef.current.camY + (midY - pinchRef.current.midY),
+        zoom: nextZoom,
+      });
+      return;
+    }
+
     const rect = canvasRef.current?.getBoundingClientRect();
-    if (rect) {
+    if (rect && e.pointerType !== 'touch') {
       setMousePos({ x: e.clientX - rect.left, y: e.clientY - rect.top });
     }
-    if (dragRef.current.dragging) {
+
+    if (dragRef.current.dragging && dragRef.current.pointerId === e.pointerId) {
       const dx = e.clientX - dragRef.current.startX;
       const dy = e.clientY - dragRef.current.startY;
-      if (Math.hypot(dx, dy) > 5) {
+      const threshold = e.pointerType === 'touch' ? 12 : 5;
+      if (Math.hypot(dx, dy) > threshold) {
         dragRef.current.moved = true;
       }
-      setCamera((c) => ({
-        ...c,
-        x: dragRef.current.camX + dx,
-        y: dragRef.current.camY + dy,
-      }));
-    } else {
+      if (dragRef.current.moved) {
+        setCamera((c) => ({
+          ...c,
+          x: dragRef.current.camX + dx,
+          y: dragRef.current.camY + dy,
+        }));
+      }
+    } else if (e.pointerType === 'mouse') {
       setHoveredTile(pickTileAt(e.clientX, e.clientY));
     }
   };
 
   const handlePointerUp = (e: React.PointerEvent<HTMLCanvasElement>) => {
+    activePointersRef.current.delete(e.pointerId);
+    if (activePointersRef.current.size < 2) {
+      pinchRef.current = null;
+    }
     const wasMoved = dragRef.current.moved;
-    dragRef.current.dragging = false;
-    if (!wasMoved) {
+    const isSamePointer = dragRef.current.pointerId === e.pointerId;
+    if (isSamePointer) {
+      dragRef.current.dragging = false;
+    }
+    if (isSamePointer && !wasMoved && activePointersRef.current.size === 0) {
       const tile = pickTileAt(e.clientX, e.clientY);
       if (tile) {
         onSelectTile(tile);
@@ -686,6 +766,14 @@ export const HexMapCanvas: React.FC<HexMapCanvasProps> = ({
           onMoveToTile(tile);
         }
       }
+    }
+  };
+
+  const handlePointerCancel = (e: React.PointerEvent<HTMLCanvasElement>) => {
+    activePointersRef.current.delete(e.pointerId);
+    if (activePointersRef.current.size < 2) pinchRef.current = null;
+    if (dragRef.current.pointerId === e.pointerId) {
+      dragRef.current.dragging = false;
     }
   };
 
@@ -714,8 +802,11 @@ export const HexMapCanvas: React.FC<HexMapCanvasProps> = ({
         onPointerDown={handlePointerDown}
         onPointerMove={handlePointerMove}
         onPointerUp={handlePointerUp}
+        onPointerCancel={handlePointerCancel}
         onPointerLeave={() => {
-          dragRef.current.dragging = false;
+          if (activePointersRef.current.size === 0) {
+            dragRef.current.dragging = false;
+          }
           setHoveredTile(null);
         }}
       />
@@ -725,6 +816,7 @@ export const HexMapCanvas: React.FC<HexMapCanvasProps> = ({
           type="button"
           className="icon-btn"
           title="Zoom In"
+          aria-label="Zoom in"
           onClick={() => setCamera((c) => ({ ...c, zoom: Math.min(2.1, c.zoom * 1.18) }))}
         >
           +
@@ -733,6 +825,7 @@ export const HexMapCanvas: React.FC<HexMapCanvasProps> = ({
           type="button"
           className="icon-btn"
           title="Zoom Out"
+          aria-label="Zoom out"
           onClick={() => setCamera((c) => ({ ...c, zoom: Math.max(0.55, c.zoom * 0.85) }))}
         >
           −
@@ -741,9 +834,10 @@ export const HexMapCanvas: React.FC<HexMapCanvasProps> = ({
           type="button"
           className="icon-btn"
           title="Center on Hero"
+          aria-label="Center map on hero"
           onClick={() => {
             const p = axialToPixel(player.pos.q, player.pos.r, HEX_SIZE);
-            setCamera((c) => ({ ...c, x: -p.x * c.zoom, y: -p.y * c.zoom }));
+            targetCamRef.current = { x: -p.x * cameraRef.current.zoom, y: -p.y * cameraRef.current.zoom };
           }}
         >
           ◎
@@ -754,56 +848,48 @@ export const HexMapCanvas: React.FC<HexMapCanvasProps> = ({
         <div
           className="hex-tooltip"
           style={{
-            left: Math.min(mousePos.x + 16, (containerRef.current?.clientWidth ?? 800) - 245),
+            left: Math.min(mousePos.x + 16, (containerRef.current?.clientWidth ?? 800) - 220),
             top: Math.max(12, mousePos.y - 14),
           }}
         >
           {!hoveredTile.discovered ? (
-            <div>
-              <div className="tt-title inline-ic">
-                <CloudFog size={14} /> Uncharted Parchment
-              </div>
-              <div className="tt-sub">
-                Travel closer to reveal this hex ({hoveredTile.q}, {hoveredTile.r})
-              </div>
+            <div className="tt-title inline-ic">
+              <CloudFog size={14} /> Uncharted
             </div>
           ) : (
             <div>
               <div className="tt-title">
                 {hoveredTile.name ?? BIOME_META[hoveredTile.biome].name}
               </div>
-              <div className="tt-sub">
-                {BIOME_META[hoveredTile.biome].name} • ({hoveredTile.q}, {hoveredTile.r}) • {distToHover} hex away
-              </div>
               {hoveredSettlement && (
                 <div className={`tt-badge ${hoveredSettlementLiberated ? 'resource' : 'danger'} inline-ic`}>
                   {hoveredSettlementLiberated ? <Sun size={13} /> : <CloudFog size={13} />}
                   {hoveredSettlementLiberated
-                    ? `Liberated ${hoveredSettlement.category} (${hoveredSettlement.blessingDesc})`
-                    : `Shrouded in Dusk (Lv.${hoveredSettlement.level + (player.currentZone - 1) * 25}) — Liberate to restore!`}
+                    ? `Liberated • ${hoveredSettlement.blessingName}`
+                    : `Shrouded • Lv.${hoveredSettlement.level + (player.currentZone - 1) * 25}`}
                 </div>
               )}
               {hoveredTile.feature === 'landmark' && (
                 <div className="tt-badge resource inline-ic">
-                  <Compass size={13} /> {hoveredTile.landmarkDiscovered ? 'Discovered Landmark' : 'Undiscovered Landmark (+EXP & Gold!)'}
+                  <Compass size={13} /> {hoveredTile.landmarkDiscovered ? 'Explored' : 'Discover (+EXP/G)'}
                 </div>
               )}
               {hoveredMonster && (
                 <div className="tt-badge danger inline-ic">
-                  <Swords size={13} /> {hoveredMonster.name} ({hoveredMonster.element} • Lv.{hoveredMonster.level})
+                  <Swords size={13} /> {hoveredMonster.name} • Lv.{hoveredMonster.level}
                 </div>
               )}
               {hoveredResource && (
                 <div className="tt-badge resource inline-ic">
-                  <Gem size={13} /> {hoveredResource.name} (+{hoveredResource.gold}G / +{hoveredResource.exp} EXP)
+                  <Gem size={13} /> +{hoveredResource.gold}G • +{hoveredResource.exp} EXP
                 </div>
               )}
               <div className="tt-hint">
                 {distToHover === 0
-                  ? 'Current Position'
+                  ? 'Here'
                   : hoveredTile.waypointUnlocked
-                  ? 'Click to Fast Travel'
-                  : 'Click to Travel'}
+                  ? 'Tap to Warp'
+                  : 'Tap to Move'}
               </div>
             </div>
           )}
