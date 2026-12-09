@@ -1,7 +1,11 @@
-import React from 'react';
-import { Compass, Crown, Shield, Swords } from './GameIcons';
-import { CLASS_AVATAR, MONSTER_ART } from '../data/artAssets';
-import { BIOME_META, CLASSES } from '../data/worldData';
+import React, { useEffect, useRef, useState } from 'react';
+import { Compass, Crown } from './GameIcons';
+import {
+  ArenaCameraMode,
+  getMonsterHitbox,
+  renderBattleArena,
+} from '../engine/battleArenaRenderer';
+import { BIOME_META } from '../data/worldData';
 import { BiomeType, MonsterTemplate, PlayerState } from '../types/game';
 
 export type BattleVfxType = 'slash' | 'arcane' | 'arrow' | 'hammer' | 'heal' | 'shield' | 'claw';
@@ -33,9 +37,16 @@ interface BattleStageProps {
   monster: MonsterTemplate;
   monsterHp: number;
   monsterMaxHp: number;
+  monsterShield?: number;
   playerShield: number;
+  playerStatus?: { poisonTurns: number; burnTurns: number; chillTurns: number };
   turn: number;
   anim: BattleAnimationState;
+  camera: ArenaCameraMode;
+  battleSpeed?: 1 | 2;
+  canTapAttack?: boolean;
+  onTapMonster?: () => void;
+  children?: React.ReactNode;
 }
 
 export const BattleStage: React.FC<BattleStageProps> = ({
@@ -44,151 +55,218 @@ export const BattleStage: React.FC<BattleStageProps> = ({
   monster,
   monsterHp,
   monsterMaxHp,
+  monsterShield = 0,
   playerShield,
+  playerStatus,
   turn,
   anim,
+  camera,
+  battleSpeed = 1,
+  canTapAttack = false,
+  onTapMonster,
+  children,
 }) => {
-  const cls = CLASSES[player.classId];
+  const wrapRef = useRef<HTMLDivElement | null>(null);
+  const canvasRef = useRef<HTMLCanvasElement | null>(null);
+  const [hoverMonster, setHoverMonster] = useState(false);
+
+  // Track active floats with birth timestamps so canvas renders smooth pop/rise/fade
+  const activeFloatsRef = useRef<Array<FloatingText & { bornAt: number }>>([]);
+  const seenFloatIdsRef = useRef<Set<number>>(new Set());
+
+  // Track action start time for smooth 0..1 interpolation of lunges & projectiles
+  const actionStartRef = useRef<number>(performance.now());
+  const prevVfxIdRef = useRef<number | undefined>(undefined);
+  const prevPhaseRef = useRef<string>(anim.phase);
+  const defeatStartRef = useRef<number | null>(null);
+
+  useEffect(() => {
+    const now = performance.now();
+    if (anim.phase !== prevPhaseRef.current || anim.vfx?.id !== prevVfxIdRef.current) {
+      actionStartRef.current = now;
+      prevPhaseRef.current = anim.phase;
+      prevVfxIdRef.current = anim.vfx?.id;
+    }
+    for (const f of anim.floats) {
+      if (!seenFloatIdsRef.current.has(f.id)) {
+        seenFloatIdsRef.current.add(f.id);
+        activeFloatsRef.current.push({ ...f, bornAt: now });
+      }
+    }
+    // Prune expired floats
+    activeFloatsRef.current = activeFloatsRef.current.filter((f) => now - f.bornAt < 1100);
+  }, [anim]);
+
+  useEffect(() => {
+    if (monsterHp <= 0 || anim.monsterAnim === 'defeated') {
+      if (defeatStartRef.current === null) {
+        defeatStartRef.current = performance.now();
+      }
+    } else {
+      defeatStartRef.current = null;
+    }
+  }, [monsterHp, anim.monsterAnim]);
+
+  // Keep latest props in a ref for the 60fps RAF loop
+  const stateRef = useRef({
+    biome,
+    camera,
+    player,
+    monster,
+    monsterHp,
+    monsterMaxHp,
+    monsterShield,
+    playerShield,
+    playerStatus,
+    anim,
+    battleSpeed,
+    hoverMonster,
+  });
+  stateRef.current = {
+    biome,
+    camera,
+    player,
+    monster,
+    monsterHp,
+    monsterMaxHp,
+    monsterShield,
+    playerShield,
+    playerStatus,
+    anim,
+    battleSpeed,
+    hoverMonster,
+  };
+
+  useEffect(() => {
+    const wrap = wrapRef.current;
+    const canvas = canvasRef.current;
+    if (!wrap || !canvas) return;
+
+    const resize = () => {
+      const rect = wrap.getBoundingClientRect();
+      const dpr = Math.min(window.devicePixelRatio || 1, 2);
+      const w = Math.max(320, Math.round(rect.width));
+      const h = Math.max(280, Math.round(rect.height));
+      canvas.width = Math.round(w * dpr);
+      canvas.height = Math.round(h * dpr);
+      const ctx = canvas.getContext('2d');
+      if (ctx) {
+        ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+      }
+    };
+
+    resize();
+    const ro = new ResizeObserver(resize);
+    ro.observe(wrap);
+
+    let rafId = 0;
+    const renderLoop = (now: number) => {
+      const ctx = canvas.getContext('2d');
+      if (ctx) {
+        const s = stateRef.current;
+        const dpr = Math.min(window.devicePixelRatio || 1, 2);
+        const w = canvas.width / dpr;
+        const h = canvas.height / dpr;
+        const durationMs = Math.round(620 / s.battleSpeed);
+        const actionProgress =
+          s.anim.phase === 'idle'
+            ? 0
+            : Math.max(0, Math.min(1, (now - actionStartRef.current) / durationMs));
+        const defeatProgress =
+          defeatStartRef.current !== null
+            ? Math.max(0, Math.min(1, (now - defeatStartRef.current) / 900))
+            : 0;
+
+        renderBattleArena({
+          ctx,
+          width: w,
+          height: h,
+          time: now / 1000,
+          biome: s.biome,
+          camera: s.camera,
+          player: s.player,
+          monster: s.monster,
+          monsterHp: s.monsterHp,
+          monsterMaxHp: s.monsterMaxHp,
+          monsterShield: s.monsterShield,
+          playerShield: s.playerShield,
+          playerStatus: s.playerStatus,
+          anim: s.anim,
+          actionProgress,
+          floats: activeFloatsRef.current,
+          defeatProgress,
+          hoverMonster: s.hoverMonster,
+        });
+      }
+      rafId = window.requestAnimationFrame(renderLoop);
+    };
+
+    rafId = window.requestAnimationFrame(renderLoop);
+    return () => {
+      window.cancelAnimationFrame(rafId);
+      ro.disconnect();
+    };
+  }, []);
+
+  const hitTestMonster = (e: React.MouseEvent<HTMLCanvasElement>) => {
+    const canvas = canvasRef.current;
+    if (!canvas) return false;
+    const rect = canvas.getBoundingClientRect();
+    const mx = e.clientX - rect.left;
+    const my = e.clientY - rect.top;
+    const hb = getMonsterHitbox(rect.width, rect.height, camera);
+    const dx = mx - hb.x;
+    const dy = my - hb.y;
+    return dx * dx + dy * dy <= hb.radius * hb.radius;
+  };
+
   const biomeMeta = BIOME_META[biome];
-  const pHpPct = Math.max(0, Math.min(100, Math.round((player.hp / player.maxHp) * 100)));
-  const pMpPct = Math.max(0, Math.min(100, Math.round((player.mp / player.maxMp) * 100)));
-  const mHpPct = Math.max(0, Math.min(100, Math.round((monsterHp / monsterMaxHp) * 100)));
+  const isCasting = anim.phase !== 'idle';
 
   return (
-    <div className={`battle-stage biome-${biome} ${anim.shake ? `stage-shake-${anim.shake}` : ''}`}>
-      <div className="stage-sky" />
-      <div className="stage-horizon" />
-      <div className="stage-ground" />
-      <div className="stage-particles" aria-hidden="true">
-        <span />
-        <span />
-        <span />
-        <span />
-        <span />
-        <span />
-      </div>
+    <div ref={wrapRef} className={`battle-arena-canvas-stage biome-${biome}`}>
+      <canvas
+        ref={canvasRef}
+        className={`arena-canvas ${hoverMonster && canTapAttack ? 'clickable-target' : ''}`}
+        onMouseMove={(e) => {
+          if (!canTapAttack || monsterHp <= 0) {
+            if (hoverMonster) setHoverMonster(false);
+            return;
+          }
+          setHoverMonster(hitTestMonster(e));
+        }}
+        onMouseLeave={() => setHoverMonster(false)}
+        onClick={(e) => {
+          if (!canTapAttack || !onTapMonster || monsterHp <= 0) return;
+          if (hitTestMonster(e)) {
+            onTapMonster();
+          }
+        }}
+      />
 
-      {/* Top Stage Header: Biome + Turn Indicator */}
-      <div className="stage-hud-top">
-        <span className="stage-biome-pill inline-ic">
-          <Compass size={13} /> {biomeMeta.name} • Turn {turn}
-        </span>
-        <span className={`stage-turn-pill phase-${anim.phase}`}>
-          {anim.turnLabel}
-        </span>
-      </div>
-
-      {/* Arena Floor with Facing Battlers */}
-      <div className="stage-arena">
-        {/* LEFT: PLAYER BATTLER */}
-        <div className={`battler player-battler anim-${anim.playerAnim}`}>
-          <div className="battler-overhead">
-            <div className="battler-name">
-              {player.name} <span className="lvl-pill">Lv.{player.level}</span>
-            </div>
-            <div className="mini-bar">
-              <div className="bar-fill hp" style={{ width: `${pHpPct}%` }} />
-              <span>
-                {player.hp}/{player.maxHp}
-                {playerShield > 0 ? ` (+${playerShield} SHD)` : ''}
-              </span>
-            </div>
-            <div className="mini-bar mp-mini">
-              <div className="bar-fill mp" style={{ width: `${pMpPct}%` }} />
-              <span>MP {player.mp}/{player.maxMp}</span>
-            </div>
-          </div>
-
-          <div className="battler-sprite-wrap">
-            {playerShield > 0 && <div className="shield-aura-ring" />}
-            <div className="hero-standee" style={{ borderColor: cls.color }}>
-              <img src={CLASS_AVATAR[player.classId]} alt={cls.name} className="hero-standee-img" />
-              <span className="weapon-crest">
-                <Shield size={12} color={cls.color} />
-              </span>
-            </div>
-            <div className="ground-shadow" />
-
-            {anim.vfx && anim.vfx.target === 'player' && (
-              <div key={anim.vfx.id} className={`vfx-burst vfx-${anim.vfx.type}`} />
-            )}
-
-            <div className="float-layer">
-              {anim.floats
-                .filter((f) => f.target === 'player')
-                .map((f) => (
-                  <span key={f.id} className={`float-num tone-${f.tone}`}>
-                    {f.text}
-                  </span>
-                ))}
-            </div>
-          </div>
+      {/* Responsive Top HUD Bar — Never overlaps on mobile! */}
+      <div className="arena-hud-top-bar">
+        <div className="arena-hud-top-left">
+          <span className="arena-pill stage-info inline-ic" title={`${biomeMeta.name} • Turn ${turn}`}>
+            <Compass size={13} />
+            <span className="stage-info-text">{biomeMeta.name} • T{turn}</span>
+          </span>
+          {(monster.isBoss || monster.isWorldBoss) && (
+            <span className="arena-pill boss-tag inline-ic">
+              <Crown size={12} color="#fbbf24" /> {monster.isWorldBoss ? 'LAST BOSS' : 'BOSS'}
+            </span>
+          )}
         </div>
 
-        {/* CENTER CLASH DIVIDER */}
-        <div className="stage-vs-emblem">
-          <Swords size={22} />
-        </div>
-
-        {/* RIGHT: MONSTER BATTLER */}
-        <div
-          className={`battler monster-battler anim-${anim.monsterAnim} ${
-            monster.isWorldBoss ? 'world-boss' : monster.isBoss ? 'boss' : ''
-          }`}
-        >
-          <div className="battler-overhead">
-            <div className="battler-name">
-              {monster.name} <span className="lvl-pill danger">Lv.{monster.level}</span>
-            </div>
-            <div className="mini-bar">
-              <div className="bar-fill monster" style={{ width: `${mHpPct}%` }} />
-              <span>
-                HP {monsterHp}/{monsterMaxHp}
-              </span>
-            </div>
-            <div className="monster-sub-stat inline-ic center">
-              ATK {monster.atk} • DEF {monster.def}
-              {monster.isWorldBoss ? (
-                <>
-                  {' '}• <Crown size={11} color="#fbbf24" /> LAST BOSS
-                </>
-              ) : monster.isBoss ? (
-                <>
-                  {' '}• <Crown size={11} color="#e6c278" /> BOSS
-                </>
-              ) : null}
-            </div>
-          </div>
-
-          <div className="battler-sprite-wrap">
-            {(monster.isBoss || monster.isWorldBoss) && <div className="boss-aura-ring" />}
-            <div className="monster-standee">
-              {MONSTER_ART[monster.id] && (
-                <img
-                  src={MONSTER_ART[monster.id]}
-                  alt={monster.name}
-                  className="monster-standee-img"
-                />
-              )}
-            </div>
-            <div className="ground-shadow monster-shadow" />
-
-            {anim.vfx && anim.vfx.target === 'monster' && (
-              <div key={anim.vfx.id} className={`vfx-burst vfx-${anim.vfx.type}`} />
-            )}
-
-            <div className="float-layer">
-              {anim.floats
-                .filter((f) => f.target === 'monster')
-                .map((f) => (
-                  <span key={f.id} className={`float-num tone-${f.tone}`}>
-                    {f.text}
-                  </span>
-                ))}
-            </div>
-          </div>
+        <div className={`arena-hud-top-center ${isCasting ? 'casting' : ''}`}>
+          <span className={`arena-cast-pill phase-${anim.phase}`}>
+            {anim.turnLabel || `${monster.name} (Lv.${monster.level})`}
+          </span>
         </div>
       </div>
+
+      {/* Optional overlaid HUD slots (desktop floating HUD / outcome overlay) */}
+      {children}
     </div>
   );
 };

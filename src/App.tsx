@@ -783,7 +783,7 @@ export function App() {
             vfx: undefined,
             shake: undefined,
           }));
-        }, Math.round(520 / battleSpeed));
+        }, Math.round(680 / battleSpeed));
         animTimersRef.current.push(tEnd);
         return;
       }
@@ -842,9 +842,9 @@ export function App() {
             floats: [],
             shake: undefined,
           });
-        }, Math.round(440 / battleSpeed));
+        }, Math.round(600 / battleSpeed));
         animTimersRef.current.push(tIdle);
-      }, Math.round(480 / battleSpeed));
+      }, Math.round(650 / battleSpeed));
 
       animTimersRef.current.push(tMonster);
     },
